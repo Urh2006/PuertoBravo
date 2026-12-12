@@ -8,6 +8,7 @@ import pygame
 
 from . import genero, gente, registro
 from . import mundo as M
+from .teclado import MAYUSCULAS
 from .combate import Combate
 from .conduccion import Conduccion
 from .adultos import Adultos, reparar_contacto
@@ -1037,7 +1038,7 @@ class Partida(PoliciaGolpes, Suplantacion, Conduccion,Combate, Misiones, Trabajo
         k = ev.key
         mayus = bool(ev.mod & pygame.KMOD_SHIFT)
         ctrl = bool(ev.mod & pygame.KMOD_CTRL)
-        if k != pygame.K_LSHIFT:
+        if k not in MAYUSCULAS:
             self._mayus_sola = False                             # ha habido otra tecla: la Mayúsculas era para una combinación
         j = self.j
         if self.transicion:
@@ -1409,20 +1410,17 @@ class Partida(PoliciaGolpes, Suplantacion, Conduccion,Combate, Misiones, Trabajo
         t = self.app.teclas
         if self.j.agachado or not self.vc_puede_correr() or self.al_sin_aliento():      # con una pierna o las costillas rotas no se corre (vehiculos_calle.py), ni sin aliento (aliento.py)
             return False
-        if self.cfg["correr_alternar"]:
-            return bool(getattr(self, "correr_fijo", False))
-        return pygame.K_LSHIFT in t                              # solo la izquierda: la derecha queda para las combinaciones
+        return not MAYUSCULAS.isdisjoint(t) or (self.cfg["correr_alternar"] and bool(getattr(self, "correr_fijo", False)))
 
     def tecla_pie(self, ev, mayus):
         k = ev.key
         j = self.j
-        if k == pygame.K_LSHIFT and j.agachado and not self.cubierto and self.t - getattr(self, "t_aviso_agachado", -99) > 15:
+        if k in MAYUSCULAS and j.agachado and not self.cubierto and self.t - getattr(self, "t_aviso_agachado", -99) > 15:
             self.t_aviso_agachado = self.t
             self.decir(tr("Estás agachad[o|a] y por eso vas despacio. Pulsa X para levantarte."))
-        if k == pygame.K_LSHIFT and self.cfg["correr_alternar"]:
-            # No se cambia al pulsarla sino al soltarla, y solo si entre medias no se ha pulsado nada más: así Mayúsculas
-            # con una letra es una combinación y no te pone a correr ni te para.
-            self._mayus_sola = True
+        if k in MAYUSCULAS and self.cfg["correr_alternar"]:
+            # Tampoco alternar si ya había una flecha u otra tecla pulsada.
+            self._mayus_sola = not (self.app.teclas - {k})
             return
         if k == pygame.K_r:
             if mayus:
@@ -2417,8 +2415,8 @@ class Partida(PoliciaGolpes, Suplantacion, Conduccion,Combate, Misiones, Trabajo
 
     # ------------------------------------------------------------ actualización
     def mayus_soltada(self):
-        """Con «correr con una pulsación»: al soltar la Mayúsculas izquierda sin haber pulsado nada más, cambia entre andar y correr."""
-        if getattr(self, "_mayus_sola", False) and pygame.K_LSHIFT not in self.app.teclas:
+        """Con «correr con una pulsación»: al soltar cualquiera de las dos Mayúsculas sin otra tecla, cambia entre andar y correr."""
+        if getattr(self, "_mayus_sola", False) and MAYUSCULAS.isdisjoint(self.app.teclas):
             self._mayus_sola = False
             if self.cfg["correr_alternar"] and not self.j.veh:
                 self.correr_fijo = not getattr(self, "correr_fijo", False)

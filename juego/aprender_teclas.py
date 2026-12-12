@@ -48,7 +48,7 @@ def _combinaciones(e):
     especiales = {"flechas": [(k, frozenset()) for k in _FLECHAS],
                   "flechas izquierda y derecha": [(pygame.K_LEFT, frozenset()), (pygame.K_RIGHT, frozenset())],
                   "flecha izquierda y flecha derecha": [(pygame.K_LEFT, frozenset()), (pygame.K_RIGHT, frozenset())],
-                  "mayúsculas izquierda con las flechas": [(k, frozenset({"shift"})) for k in _FLECHAS],
+                  "mayúsculas con las flechas": [(k, frozenset({"shift"})) for k in _FLECHAS],
                   "números del 1 al 9": [(pygame.K_1 + n, frozenset()) for n in range(9)],
                   "control": [(k, frozenset()) for k in _CTRL]}
     if b in especiales:

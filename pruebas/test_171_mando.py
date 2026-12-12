@@ -830,7 +830,7 @@ _SUELTAS = {"intro": pygame.K_RETURN, "escape": pygame.K_ESCAPE, "espacio": pyga
             "control": pygame.K_LCTRL, "re pág": pygame.K_PAGEUP, "av pág": pygame.K_PAGEDOWN, "flecha arriba": pygame.K_UP, "flecha abajo": pygame.K_DOWN, "flecha izquierda": pygame.K_LEFT, "flecha derecha": pygame.K_RIGHT,
             "inicio": pygame.K_HOME, "fin": pygame.K_END}
 _ENTERAS = {"Flechas": [pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT], "Flechas izquierda y derecha": [pygame.K_LEFT, pygame.K_RIGHT], "Flechas arriba y abajo": [pygame.K_UP, pygame.K_DOWN],
-            "Mayúsculas izquierda con las flechas": [pygame.K_LSHIFT]}
+            "Mayúsculas con las flechas": [pygame.K_LSHIFT]}
 S, CT = pygame.KMOD_SHIFT, pygame.KMOD_CTRL
 
 

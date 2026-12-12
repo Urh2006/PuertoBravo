@@ -11,6 +11,7 @@ correr y para todas las combinaciones con Mayúsculas.
 from .i18n import tr
 import pygame
 
+MAYUSCULAS = frozenset((pygame.K_LSHIFT, pygame.K_RSHIFT))
 NOMBRES = {pygame.K_LSHIFT: tr("Mayúsculas izquierda"), pygame.K_UP: tr("flecha arriba"), pygame.K_DOWN: tr("flecha abajo"), pygame.K_LEFT: tr("flecha izquierda"), pygame.K_RIGHT: tr("flecha derecha"),
            pygame.K_SPACE: "espacio", pygame.K_TAB: "tabulador", pygame.K_COMMA: "coma", pygame.K_PERIOD: "punto", pygame.K_MINUS: "guion",
            pygame.K_RETURN: tr("Intro"), pygame.K_ESCAPE: tr("Escape"), pygame.K_BACKSPACE: "retroceso", pygame.K_HOME: "inicio", pygame.K_END: "fin",
@@ -69,7 +70,7 @@ def funciones():
                    (pygame.K_TAB, tr("radar")), (pygame.K_w, tr("escáner: delante. Al volante, la velocidad")), (pygame.K_a, tr("escáner: izquierda. Al volante, cambiar de carril")),
                    (pygame.K_s, tr("escáner: detrás")), (pygame.K_d, tr("escáner: derecha. Al volante, arrimarte a la acera")), (pygame.K_COMMA, tr("arma siguiente")),
                    (pygame.K_PERIOD, tr("repetir el último mensaje")),
-                   (pygame.K_LSHIFT, tr("correr a pie, y hacer las combinaciones con Mayúsculas, como Mayúsculas Tabulador. La Mayúsculas derecha no cambia, y sirve para las combinaciones pero no para correr"))):
+                   (pygame.K_LSHIFT, tr("correr a pie y hacer combinaciones como Mayúsculas Tabulador. La Mayúsculas derecha conserva ambas funciones"))):
         if k not in vistas:
             vistas[k] = len(lista)
             lista.append((k, tr("Movimiento y acciones"), que))
@@ -138,7 +139,7 @@ def modificadores(cfg, mod, pulsadas):
     if pygame.K_LSHIFT not in _mapa(cfg):
         return mod
     mod &= ~pygame.KMOD_SHIFT
-    if pygame.K_LSHIFT in pulsadas or pygame.K_RSHIFT in pulsadas:
+    if not MAYUSCULAS.isdisjoint(pulsadas):
         mod |= pygame.KMOD_LSHIFT
     return mod
 

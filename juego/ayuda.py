@@ -69,7 +69,7 @@ TECLAS = {
     ],
     "pie": [
         (tr("Flechas"), tr("caminar. En modo brújula cada flecha va hacia un punto cardinal: arriba es norte, derecha es este. En modo giros, izquierda y derecha giran 45 grados y arriba avanza")),
-        (tr("Mayúsculas izquierda con las flechas"), tr("correr. La Mayúsculas derecha no hace correr ni cambia entre andar y correr. Las combinaciones, como Mayúsculas N, valen con cualquiera de las dos y no cambian el paso")),
+        (tr("Mayúsculas con las flechas"), tr("correr con cualquiera de las dos teclas Mayúsculas. Si activas correr con una pulsación, pulsa y suelta Mayúsculas sola para alternar entre andar y correr")),
         (tr("W, A, S y D"), tr("escáner direccional: dice qué hay delante, a la izquierda, detrás y a la derecha, y a qué distancia está la pared")),
         (tr("Espacio"), tr("atacar o disparar. Con armas automáticas, mantenla pulsada; o, con el disparo automático con una pulsación de Opciones, una pulsación empieza la ráfaga y otra la para")),
         ("R", tr("recargar")),

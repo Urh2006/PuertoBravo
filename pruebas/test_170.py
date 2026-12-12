@@ -3,6 +3,7 @@ artes marciales mixtas, complementos y protecciones, oficios, ayudas en las misi
 import math
 
 import pygame
+import pytest
 
 from juego import combustible as C
 from juego import mundo as M
@@ -98,24 +99,41 @@ def test_mayusculas_v_dice_solo_hambre_y_sueno(robot):
     p.cfg["vida_realista"] = False
 
 
-def test_la_mayusculas_derecha_no_cambia_entre_andar_y_correr(robot):
+@pytest.mark.parametrize("mayus", [pygame.K_LSHIFT, pygame.K_RSHIFT])
+@pytest.mark.parametrize("primero_flecha", [True, False])
+@pytest.mark.parametrize("alternar", [True, False])
+def test_correr_manteniendo_mayusculas(robot, mayus, primero_flecha, alternar):
+    p = robot.nueva_partida()
+    p.cfg["correr_alternar"] = alternar
+    p.correr_fijo = False
+    mod = pygame.KMOD_LSHIFT if mayus == pygame.K_LSHIFT else pygame.KMOD_RSHIFT
+    for tecla in ((pygame.K_UP, mayus) if primero_flecha else (mayus, pygame.K_UP)):
+        robot.app.inyectar(tecla, mod if tecla == mayus or not primero_flecha else 0, soltar=False)
+        robot.frames(1)
+    y = p.j.y
+    robot.frames(20)
+    corriendo = p.j.y - y
+    robot.app.teclas.discard(mayus)
+    y = p.j.y
+    robot.frames(20)
+    assert corriendo > 1.5 * (p.j.y - y) > 0
+    assert not p.corriendo_ahora() and not p.correr_fijo
+
+
+@pytest.mark.parametrize("mayus", [pygame.K_LSHIFT, pygame.K_RSHIFT])
+def test_alternar_solo_al_soltar_mayusculas_sola(robot, mayus):
     p = robot.nueva_partida()
     p.cfg["correr_alternar"] = True
     p.correr_fijo = False
-    _tecla(robot, pygame.K_RSHIFT)
+    robot.app.inyectar(mayus, soltar=False)
     p.mayus_soltada()
-    assert not p.correr_fijo                                   # la derecha, nunca
-    robot.app.teclas.add(pygame.K_LSHIFT)                      # la izquierda sola: al soltarla, cambia
-    _tecla(robot, pygame.K_LSHIFT)
-    p.mayus_soltada()
-    assert not p.correr_fijo                                   # mientras sigue pulsada, todavía no
-    robot.app.teclas.discard(pygame.K_LSHIFT)
+    assert not p.correr_fijo
+    robot.app.teclas.discard(mayus)
     p.mayus_soltada()
     assert p.correr_fijo
-    robot.app.teclas.add(pygame.K_LSHIFT)                      # la izquierda con una letra: es una combinación, no cambia nada
-    _tecla(robot, pygame.K_LSHIFT)
-    _tecla(robot, pygame.K_n, pygame.KMOD_LSHIFT)
-    robot.app.teclas.discard(pygame.K_LSHIFT)
+    robot.app.inyectar(mayus, soltar=False)
+    _tecla(robot, pygame.K_n, pygame.KMOD_LSHIFT if mayus == pygame.K_LSHIFT else pygame.KMOD_RSHIFT)
+    robot.app.teclas.discard(mayus)
     p.mayus_soltada()
     assert p.correr_fijo and "Siguiente cruce" in robot.dicho()
     for tecla, mod in ((pygame.K_n, pygame.KMOD_RSHIFT), (pygame.K_v, pygame.KMOD_RSHIFT), (pygame.K_l, pygame.KMOD_RSHIFT)):
@@ -124,14 +142,9 @@ def test_la_mayusculas_derecha_no_cambia_entre_andar_y_correr(robot):
         assert robot.dicho() and "Lugares" not in robot.dicho()
     while robot.app.pila[-1] is not p:
         robot.app.cerrar(robot.app.pila[-1])
-    p.correr_fijo = True
-    p.cfg["correr_alternar"] = False
-    robot.app.teclas.clear()
-    robot.app.teclas.add(pygame.K_RSHIFT)
-    assert not p.corriendo_ahora()
-    robot.app.teclas.add(pygame.K_LSHIFT)
-    assert p.corriendo_ahora()
-    robot.app.teclas.clear()
+    robot.app.inyectar(mayus)
+    p.mayus_soltada()
+    assert not p.correr_fijo
 
 
 # ------------------------------------------------------------------ descargas
