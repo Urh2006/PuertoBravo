@@ -7,7 +7,7 @@ import types
 import pytest
 
 from juego import audio, dpapi, ia_macos, lector, voz_macos, voz, rutas, vozgen
-from herramientas import lanzadores_macos
+from herramientas import aplicacion_macos, lanzadores_macos
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="integración de macOS")
 
@@ -88,7 +88,26 @@ def test_lanzadores_y_finder(tmp_path, monkeypatch):
     assert abierto == [["/usr/bin/open", "--", "Mi música"]]
 
 
-def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch):
+def test_aplicacion_independiente(tmp_path, monkeypatch):
+    app = tmp_path / "Puerto Bravo.app"
+    monkeypatch.setattr(aplicacion_macos, "RAIZ", tmp_path)
+    monkeypatch.setattr(aplicacion_macos, "entorno", lambda recursos: None)
+    monkeypatch.setattr(aplicacion_macos.subprocess, "check_output", lambda *a, **k: b"main.py\0")
+    (tmp_path / "main.py").touch()
+    (tmp_path / "data/phonon").mkdir(parents=True)
+    (tmp_path / "data/phonon/model.q8.gguf").touch()
+    (tmp_path / "data/partidas").mkdir()
+    aplicacion_macos.instalar(app)
+    juego = app / "Contents/Resources/PuertoBravo"
+    assert (juego / "main.py").is_file() and not (juego / "data/partidas").exists()
+    for paquete in [app, *app.glob("Contents/Helpers/*.app")]:
+        ejecutable = paquete / "Contents/MacOS/PuertoBravo"
+        assert os.access(ejecutable, os.X_OK) and str(tmp_path) not in ejecutable.read_text()
+    with pytest.raises(FileExistsError):
+        aplicacion_macos.instalar(app)
+
+
+def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch, tmp_path):
     from juego import actualizar_macos as mac
     llamadas = []
     estado = {"branch": "main", "status": "", "rev-parse": "a" * 40}
@@ -98,6 +117,10 @@ def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch):
         return estado.get(args[0], "")
 
     monkeypatch.setattr(mac, "_git", git)
+    monkeypatch.setattr(rutas, "base", lambda: str(tmp_path))
+    with pytest.raises(ValueError):
+        mac.preparar("b" * 40)
+    (tmp_path / ".git").mkdir()
     for invalida in ("", "main", "--all", "a" * 39, "x" * 40):
         with pytest.raises(ValueError):
             mac.preparar(invalida)

@@ -19,6 +19,19 @@ No borres la carpeta del juego. Las partidas se guardan en data/partidas, los aj
 personal en data/radio/mi_musica. Los componentes opcionales se instalan en el menú del juego. El modelo local
 de conversación es opcional, ocupa bastante más que el generador de voces y solo se descarga si lo eliges.
 
+## Aplicación independiente para uso local
+
+Tras preparar el entorno, elige una ruta que no exista y en la que puedas escribir. Por ejemplo, ejecuta
+`.venv/bin/python herramientas/aplicacion_macos.py "/Applications/Puerto Bravo.app"`. Se incluye un Python
+independiente para la arquitectura del equipo, OpenAL Soft, los paquetes, el modelo de voz y los archivos del juego
+versionados en Git. No se incluyen tus partidas ni tus ajustes. Es una instalación local sin firma de distribución.
+
+En Finder, usa «Mostrar contenido del paquete». Las aplicaciones del editor y del servidor están en
+`Contents/Helpers`. Los datos están en `Contents/Resources/PuertoBravo/data`. Para conservar partidas y ajustes,
+cierra el juego y las herramientas, y copia las carpetas `partidas` y `config` de la instalación anterior a ese
+directorio. Conserva también tus mods, música y componentes personales. Comprueba los datos antes de sustituir o
+borrar una aplicación. La actualización por Git descrita más abajo solo se aplica al clon.
+
 ## VoiceOver y teclado
 
 Activa VoiceOver antes de abrir el juego con Comando F5. Con la navegación rápida con flechas desactivada, usa arriba
@@ -26,6 +39,9 @@ y abajo para recorrer las opciones, izquierda y derecha para cambiar valores, In
 Si el Mac usa las teclas de función para brillo y volumen, añade Fn. F1 explica la opción actual. Re Pág y Av Pág
 (Fn arriba y Fn abajo) repasan el historial. En los cuadros de texto, F2 abre un campo nativo que admite dictado,
 métodos de entrada y Comando V. Comando Q sale del juego.
+
+Para correr a pie, mantén pulsadas las flechas y cualquiera de las dos teclas Mayúsculas, en cualquier orden.
+Con la opción de correr con una pulsación, pulsa y suelta Mayúsculas sola para alternar entre andar y correr.
 
 Con el lector activado, macOS recibe anuncios de accesibilidad y expone la última frase como texto accesible. Los
 diálogos grabados mantienen el subtítulo sin volver a leerlo. El ritmo de lectura y la presentación en la línea braille

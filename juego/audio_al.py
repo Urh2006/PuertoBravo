@@ -55,6 +55,9 @@ def entorno_de(ambiente):
 def ruta_dll():
     """Dónde está la biblioteca: junto al ejecutable en el juego compilado, o en terceros en el código fuente."""
     if sys.platform == "darwin":
+        incluida = os.path.join(os.path.dirname(rutas.base()), "libopenal.dylib")
+        if os.path.basename(os.path.dirname(rutas.base())) == "Resources" and os.path.isfile(incluida):
+            return incluida
         for prefijo in ("/opt/homebrew", "/usr/local"):
             ruta = os.path.join(prefijo, "opt/openal-soft/lib/libopenal.dylib")
             if os.path.isfile(ruta):

@@ -79,10 +79,10 @@ class Voz:
         self._iniciar(sapi)
 
     def ajustar_sapi(self, velocidad, tono, volumen):
-        """Velocidad, tono y volumen de la voz de Windows. Con un lector de pantalla no hace nada: eso se ajusta en el lector."""
+        """Ajustes de la voz del sistema, incluida la de reserva de macOS. El lector conserva sus propios ajustes."""
         self._ajustes = (velocidad, tono, volumen)
         s = self.salida
-        if s is None or self.muda or (not self.sapi and sys.platform != "darwin"):
+        if s is None or self.muda or (not self.sapi and not isinstance(s, voz_macos.SalidaMac)):
             return
         for poner, valor, minimo, maximo in ((getattr(s, "set_rate", None), velocidad, -10, 10), (getattr(s, "set_pitch", None), tono, -10, 10),
                                              (getattr(s, "set_volume", None), volumen, 0, 100)):

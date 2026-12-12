@@ -22,7 +22,7 @@ def _limpio():
 
 
 def preparar(revision):
-    if not re.fullmatch("[0-9a-f]{40}", revision):
+    if not re.fullmatch("[0-9a-f]{40}", revision) or not os.path.exists(os.path.join(rutas.base(), ".git")):
         raise ValueError(tr("Esta versión no incluye una actualización firmada para macOS."))
     if not _limpio():
         raise ValueError(tr("La carpeta contiene cambios locales o una rama de desarrollo. No se ha modificado."))
