@@ -1,8 +1,8 @@
 """Menús del juego: principal, pausa, opciones, móvil, lugares, tiendas, casino y guardado."""
 from .i18n import tr
+from .rutas import abrir as abrir_destino
 import json
 import math
-import os
 import random
 import shutil
 import time
@@ -72,7 +72,7 @@ def acerca(app):
     def abrir(url, que):
         def hacer():
             try:
-                os.startfile(url)
+                abrir_destino(url)
                 app.decir(tr('Abriendo {que} en tu navegador.').format(que=(que)), True)
             except (OSError, AttributeError):
                 app.son("error")

@@ -5,7 +5,7 @@ import sys
 
 import pygame
 
-from . import NOMBRE, VERSION, rutas
+from . import NOMBRE, VERSION, rutas, voz_macos
 from . import menus_juego, mundo, opciones_propias, packs, registro, sintesis
 from .audio import Mezclador
 from .config import Config
@@ -89,6 +89,9 @@ class App:
         if not pruebas:                                       # el modo compatible del teclado y el mando, antes de abrir SDL (1.8.4)
             from . import entrada_compatible
             self.entrada_recien = entrada_compatible.aplicar(self.cfg)
+        if sys.platform == "darwin":
+            # SDL y PortAudio se bloquean al enumerar Core Audio a la vez. Solo usamos SDL para imagen y entrada.
+            os.environ["SDL_AUDIODRIVER"] = "dummy"
         pygame.init()
         try:
             # pygame.init() abre también el sonido de SDL, con su propio hilo y su propia salida de Windows, que el juego
@@ -100,7 +103,10 @@ class App:
         if not pruebas:
             self.pantalla = pygame.display.set_mode((900, 420))
             pygame.display.set_caption(NOMBRE)
-            if "--tras-actualizar" in sys.argv or "--actualizacion-fallida" in sys.argv:
+            if sys.platform == "darwin":
+                voz_macos.activar()
+                pygame.event.pump()
+            elif "--tras-actualizar" in sys.argv or "--actualizacion-fallida" in sys.argv:
                 al_frente()                                   # lo abre el instalador: sin esto, Windows lo deja detrás
             pygame.key.set_repeat(0)
             self.fuente = pygame.font.SysFont(__import__("juego.i18n", fromlist=["x"]).fuentes_ventana(), 26)
@@ -433,6 +439,9 @@ class App:
         sub = getattr(self, "subtitulo", None)
         if sub and self.pila and self.pila[-1] is sub[0]:
             return sub[1]
+        # Los menús, aunque no se guarden en el historial, también se ven al navegar con baja visión.
+        if sys.platform == "darwin" and self.pantalla is not None and self.pila and not self._jugando():
+            return self.voz.texto_actual
         return self.voz.ultimo()
 
     def _dibujar(self, forzar=None):
@@ -472,6 +481,12 @@ class App:
                     if ev.type == pygame.QUIT:
                         self.activo = False
                     elif ev.type == pygame.KEYDOWN:
+                        if sys.platform == "darwin" and ev.mod & pygame.KMOD_GUI:
+                            if ev.key == pygame.K_q:
+                                self.salir()
+                            elif ev.key == pygame.K_v and self.pila and hasattr(self.pila[-1], "texto_tecleado"):
+                                self.evento_tecla(ev)
+                            continue
                         self.evento_tecla(ev)
                     elif ev.type == pygame.TEXTINPUT:
                         self.evento_texto(ev.text)

@@ -1,5 +1,6 @@
 """Ventana principal del editor de mods."""
 from juego.i18n import tr
+from juego.rutas import abrir as abrir_destino
 import copy
 import os
 import subprocess
@@ -219,7 +220,7 @@ class VentanaEditor(wx.Frame):
 
     def carpeta(self):
         os.makedirs(rutas.MODS, exist_ok=True)
-        os.startfile(rutas.MODS)
+        abrir_destino(rutas.MODS)
 
     def guion_voces(self):
         from juego import voces
@@ -238,7 +239,7 @@ class VentanaEditor(wx.Frame):
             mostrar_error(self, tr('No se pudo escribir el guion.\n{e}').format(e=(e)))
             return
         mostrar_mensaje(self, tr('Guion escrito en la carpeta de voces, con el nombre {nombre}. Se abre ahora en el Bloc de notas.\n\nCada frase lleva encima el nombre que debe tener su grabación. Deja las grabaciones en esa misma carpeta.').format(nombre=(nombre)), tr("Guion de voces"))
-        os.startfile(ruta)
+        abrir_destino(ruta)
 
     def anadir_sonido(self):
         dlg = wx.FileDialog(self, tr("Elige el archivo de sonido"), wildcard=tr("Sonidos (*.wav;*.ogg;*.flac;*.mp3)|*.wav;*.ogg;*.flac;*.mp3"),
@@ -263,7 +264,7 @@ class VentanaEditor(wx.Frame):
     def carpeta_voces(self):
         from juego import voces
         os.makedirs(voces.carpeta(), exist_ok=True)
-        os.startfile(voces.carpeta())
+        abrir_destino(voces.carpeta())
 
     def probar(self):
         if not self.guardar():
@@ -304,13 +305,13 @@ class VentanaEditor(wx.Frame):
         from juego import i18n
         ruta = i18n.doc("editor_mods")
         try:
-            os.startfile(ruta)
+            abrir_destino(ruta)
         except OSError:
             mostrar_error(self, tr("No se encontró el manual del editor. Debería estar en data, docs, editor_mods_es.html."))
 
     def cafe(self):
         from juego import CAFE
-        os.startfile(CAFE)
+        abrir_destino(CAFE)
 
     def acerca(self):
         from juego import ANIO, AUTOR

@@ -1,11 +1,8 @@
-"""Protección de datos de Windows (DPAPI) para lo que no puede leer nadie más: las claves de los servicios de IA.
-
-cifrado.py solo impide la edición casual, porque su clave está en el propio código. DPAPI usa una clave que guarda
-Windows para tu usuario: lo protegido solo lo puede leer tu cuenta de Windows en este ordenador. Si el archivo se copia
-a otro equipo o lo abre otro usuario, no se puede leer (issue 118, A7c). Fuera de Windows no hay DPAPI: disponible()
-devuelve False y quien lo usa tiene que decir con claridad que lo guarda legible."""
+"""Protección de las claves de IA con DPAPI en Windows y el llavero del usuario en macOS."""
 import ctypes
 import sys
+
+from . import llavero
 
 _ENTROPIA = b"puerto-bravo|claves-ia"           # no es secreta: separa lo de este juego de lo de otros programas
 
@@ -15,7 +12,7 @@ class _Blob(ctypes.Structure):
 
 
 def disponible():
-    return sys.platform == "win32"
+    return sys.platform in ("win32", "darwin")
 
 
 def _blob(datos):
@@ -43,6 +40,8 @@ def _llamar(funcion, datos):
 
 def proteger(datos):
     """Bytes que solo podrá leer esta cuenta de Windows. OSError si no se puede."""
+    if sys.platform == "darwin":
+        return llavero.proteger(bytes(datos))
     if not disponible():
         raise OSError("DPAPI solo existe en Windows")
     return _llamar(ctypes.windll.crypt32.CryptProtectData, bytes(datos))
@@ -50,6 +49,8 @@ def proteger(datos):
 
 def desproteger(datos):
     """Lo que protegió proteger(). OSError si no se puede: otro usuario, otro equipo o un archivo dañado."""
+    if sys.platform == "darwin":
+        return llavero.desproteger(bytes(datos))
     if not disponible():
         raise OSError("DPAPI solo existe en Windows")
     return _llamar(ctypes.windll.crypt32.CryptUnprotectData, bytes(datos))

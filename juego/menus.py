@@ -597,7 +597,7 @@ class EntradaTexto:
                 _dice_menu(self.app, tr("Vacío"))
         elif k in (pygame.K_UP, pygame.K_F1):
             _dice_menu(self.app, (self.ayuda + " " if self.ayuda and k == pygame.K_F1 else "") + self._leer())
-        elif k == pygame.K_v and mod & pygame.KMOD_CTRL:
+        elif k == pygame.K_v and mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
             try:
                 pegado = pygame.scrap.get_text() or ""
             except Exception:

@@ -1,5 +1,6 @@
 """Opciones, Registro para informar de fallos: dónde está, qué contiene y cómo enviarlo."""
 from .i18n import tr
+from .rutas import abrir as abrir_destino
 import os
 
 from . import registro
@@ -26,7 +27,7 @@ def opciones(app):
                 app.decir(tr("Esa carpeta no existe todavía."), True)
                 return
             try:
-                os.startfile(ruta())
+                abrir_destino(ruta())
                 app.decir(tr("Carpeta abierta en el Explorador de Windows."), True)
             except OSError:
                 app.son("error")

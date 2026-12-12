@@ -12,6 +12,7 @@ data/mods       ampliaciones hechas por los jugadores
 data/docs       manuales
 """
 import os
+import subprocess
 import sys
 
 
@@ -86,3 +87,14 @@ MI_MUSICA = data("radio", "mi_musica")
 MUSICA = data("musica")
 DOCS = data("docs")
 CONFIG = data("config")
+
+
+def abrir(destino):
+    """Abre una carpeta, un manual o una dirección web con el programa predeterminado."""
+    if hasattr(os, "startfile"):
+        os.startfile(destino)
+    elif sys.platform == "darwin":
+        if subprocess.run(["/usr/bin/open", "--", os.fspath(destino)]).returncode:
+            raise OSError("No se pudo abrir el destino")
+    else:
+        raise OSError("No se pudo abrir el destino")

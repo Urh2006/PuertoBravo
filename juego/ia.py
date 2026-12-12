@@ -32,7 +32,7 @@ import urllib.error
 import urllib.request
 
 from . import cifrado, gente, registro, rutas
-from . import genero
+from . import genero, ia_macos
 
 SERVICIOS = ("local", "gemini", "otro", "openai", "anthropic")          # orden del modo automático: primero lo gratuito
 NOMBRES = {"auto": tr("Automático, el más barato que funcione"), "local": tr("Modelo local, en tu ordenador"), "gemini": tr("Google AI Studio, Gemini"),
@@ -113,7 +113,7 @@ PROBLEMA_CLAVES = {"texto": ""}                 # si el archivo de claves no se 
 
 
 def protegidas():
-    """True si las claves se guardan con la protección de Windows (DPAPI), que solo tu cuenta puede leer. Fuera de Windows
+    """True si las claves se guardan con DPAPI o el llavero de macOS. En los demás sistemas
     se guardan legibles para quien tenga el archivo y el código del juego, y el juego lo dice (issue 118, A7c)."""
     from . import dpapi
     return dpapi.disponible()
@@ -146,7 +146,10 @@ def _claves():
         claves["anthropic"] = d["clave"]
     claves = {k: str(v) for k, v in claves.items() if v}
     if claves and not protegida and protegidas():             # las de antes de la 1.8.5 pasan a ir protegidas (issue 118)
-        _escribir_claves(claves)
+        try:
+            _escribir_claves(claves)
+        except OSError:
+            registro.aviso("ia", "No se pudo proteger el archivo de claves")
     return claves
 
 
@@ -165,6 +168,8 @@ def _escribir_claves(claves):
             contenido = {"dpapi": base64.b64encode(dpapi.proteger(json.dumps(contenido).encode("utf-8"))).decode("ascii")}
             protegida = True
         except OSError:
+            if sys.platform == "darwin":
+                raise
             registro.excepcion("ia", "Windows no ha podido proteger la clave de IA: se guarda solo ofuscada")
     cifrado.escribir_json(ruta, contenido, cifrado=True)
     return protegida
@@ -185,8 +190,8 @@ def clave(servicio):
 
 
 def guardar_clave(texto, servicio="anthropic"):
-    """Guarda la clave que el jugador escribe en el juego. Con una cadena vacía, la borra. En Windows va protegida con la
-    cuenta del jugador (DPAPI); en otros sistemas, solo ofuscada (cifrado.py), y en Opciones se dice que es legible.
+    """Guarda la clave que el jugador escribe en el juego. Con una cadena vacía, la borra. En Windows y macOS se protege con la
+    cuenta del jugador. En otros sistemas, solo ofuscada (cifrado.py), y en Opciones se dice que es legible.
     Devuelve True si ha quedado protegida."""
     import shutil
     claves = _claves()
@@ -256,6 +261,8 @@ def _base(servicio, cfg):
 # Lo que el juego sabe descargar. Cada archivo lleva su tamaño y su huella SHA-256: si no coinciden, no se instala.
 PROGRAMA = {"url": "https://github.com/ggml-org/llama.cpp/releases/download/b12383/llama-b12383-bin-win-cpu-x64.zip",
             "tamano": 25124601, "sha256": "ad5bf0d826ea1f39aaf9721b7e26fde9be0bef5d9b69b9ba88c2d083b9a3bca7"}
+if sys.platform == "darwin":
+    PROGRAMA = ia_macos.programa()
 MODELOS_LOCALES = {
     "equilibrado": {"nombre": tr("Equilibrado, recomendado"), "archivo": "gemma-3-1b-it-Q4_K_M.gguf", "tamano": 806058272,
                     "url": "https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
@@ -290,7 +297,7 @@ def _archivos_locales():
     exe, modelos = "", []
     for base, _, nombres in os.walk(carpeta_local()):
         for n in nombres:
-            if n.lower() == "llama-server.exe":
+            if n.lower() == ("llama-server" if PROGRAMA["url"].endswith(".tar.gz") else "llama-server.exe"):
                 exe = os.path.join(base, n)
             elif n.lower().endswith(".gguf"):
                 modelos.append(os.path.join(base, n))
@@ -312,6 +319,8 @@ def modelo_instalado():
 def _atar_al_juego(proceso):
     """Mete el proceso en un «job» de Windows que lo mata cuando el juego termina, sea como sea:
     cierre normal, error, o que alguien acabe con el juego desde el administrador de tareas."""
+    if sys.platform == "darwin":
+        return ia_macos.atar(proceso)
     if os.name != "nt":
         return False
     try:
@@ -706,13 +715,20 @@ def instalar_local(clave_modelo, progreso=None, cancelado=None, decir=None, abri
         _bajar(PROGRAMA["url"], zip_, PROGRAMA["tamano"], PROGRAMA["sha256"], None, cancelado, abrir)
         prog = os.path.join(carpeta, "programa")
         shutil.rmtree(prog, ignore_errors=True)
-        with zipfile.ZipFile(zip_) as z:
-            raiz = os.path.realpath(prog)
-            for nombre in z.namelist():                  # ningún archivo del ZIP puede salirse de su carpeta
-                if not os.path.realpath(os.path.join(prog, nombre)).startswith(raiz):
-                    raise ErrorIA(0, tr("el archivo comprimido no es de fiar"))
-            z.extractall(prog)
-        os.remove(zip_)
+        try:
+            if PROGRAMA["url"].endswith(".tar.gz"):
+                import tarfile
+                with tarfile.open(zip_, "r:gz") as archivo:
+                    archivo.extractall(prog, filter="data")
+            else:
+                with zipfile.ZipFile(zip_) as z:
+                    raiz = os.path.realpath(prog)
+                    for nombre in z.namelist():
+                        if not os.path.realpath(os.path.join(prog, nombre)).startswith(raiz + os.sep):
+                            raise ErrorIA(0, tr("el archivo comprimido no es de fiar"))
+                    z.extractall(prog)
+        finally:
+            os.remove(zip_)
     destino = os.path.join(carpeta, m["archivo"])
     if not os.path.exists(destino):
         if decir:

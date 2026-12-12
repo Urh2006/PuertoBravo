@@ -230,7 +230,10 @@ def test_instalador(tmp_path):
             raise AssertionError("«%s» sin su ruta entera en: %s" % (palabra, linea))
     for utilidad in ("robocopy.exe", "tasklist.exe", "find.exe", "ping.exe", "chcp.com"):
         assert '"%SYS%\\' + utilidad + '"' in texto
-    assert A.de_windows("tasklist.exe").lower().endswith("\\system32\\tasklist.exe") and os.path.isfile(A.de_windows("cmd.exe"))
+    if os.name != "nt":
+        assert A.de_windows("tasklist.exe") == "tasklist.exe"
+    else:
+        assert A.de_windows("tasklist.exe").lower().endswith("\\system32\\tasklist.exe") and os.path.isfile(A.de_windows("cmd.exe"))
     assert A.de_windows("no_existe_esta_utilidad.exe") == "no_existe_esta_utilidad.exe"
     with pytest.raises(A.ErrorActualizacion):
         A.escribir_instalador(str(nueva), str(tmp_path / "100% mío"), pid=1)

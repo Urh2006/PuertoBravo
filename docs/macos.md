@@ -1,0 +1,49 @@
+# Puerto Bravo en macOS
+
+Adaptación para macOS y VoiceOver de [Puerto Bravo: Ley del Asfalto](https://github.com/hxebolax/PuertoBravo).
+El juego, sus datos y las traducciones son los del proyecto original. Se mantienen los créditos de [LICENSE](../LICENSE)
+y [LICENCIAS.md](../LICENCIAS.md) y el uso no comercial. Se conserva la [licencia del modelo de Gradium](../data/phonon/LICENCIA.txt).
+
+## Instalación desde el código
+
+En el clon existente, con Homebrew instalado, ejecuta `./preparar_macos.command`. Instala Python 3.14 y OpenAL Soft si
+faltan, las dependencias en .venv y el modelo Phonon del juego. Comprueba la huella SHA-256 del modelo. Los lanzadores
+de Finder usan ese mismo clon. Si lo mueves, vuelve a ejecutar el comando. Se ha probado en Apple Silicon. Para Intel se
+seleccionan los paquetes x86-64, a falta de una prueba en un Mac Intel.
+
+- **Puerto Bravo.app** abre el juego. También se puede ejecutar `.venv/bin/python main.py`.
+- **Puerto Bravo Editor.app** abre el editor de mods.
+- **Puerto Bravo Server.app** abre el panel del servidor. Para la consola usa `.venv/bin/python servidor_main.py`.
+
+No borres la carpeta del juego. Las partidas se guardan en data/partidas, los ajustes en data/config y la música
+personal en data/radio/mi_musica. Los componentes opcionales se instalan en el menú del juego. El modelo local
+de conversación es opcional, ocupa bastante más que el generador de voces y solo se descarga si lo eliges.
+
+## VoiceOver y teclado
+
+Activa VoiceOver antes de abrir el juego con Comando F5. Con la navegación rápida con flechas desactivada, usa arriba
+y abajo para recorrer las opciones, izquierda y derecha para cambiar valores, Intro para elegir y Escape para volver.
+Si el Mac usa las teclas de función para brillo y volumen, añade Fn. F1 explica la opción actual. Re Pág y Av Pág
+(Fn arriba y Fn abajo) repasan el historial. En los cuadros de texto, F2 abre un campo nativo que admite dictado,
+métodos de entrada y Comando V. Comando Q sale del juego.
+
+Con el lector activado, macOS recibe anuncios de accesibilidad y expone la última frase como texto accesible. Los
+diálogos grabados mantienen el subtítulo sin volver a leerlo. El ritmo de lectura y la presentación en la línea braille
+dependen de VoiceOver. Si lo apagas, el juego usa la voz del sistema. En Opciones puedes forzar esa voz y regular su
+velocidad, tono y volumen. Para comprobar izquierda, derecha y profundidad, usa el asistente inicial con auriculares.
+
+## Actualización
+
+Los componentes mantienen el mecanismo de descarga y verificación del juego. El ZIP de Windows no sirve para macOS.
+Para autorizar una actualización del clon, quien publica puede definir PUERTOBRAVO_COMMIT_MACOS con los 40 dígitos
+hexadecimales de la revisión probada y pública antes de publicar. La firma de version.json cubre también macos_commit.
+En la rama main limpia, el juego comprueba que la revisión procede del repositorio original y permite un avance directo,
+sin sobrescribir archivos ignorados. La instalación se realiza al cerrar el juego. Si han cambiado las dependencias o
+hay modificaciones locales, hay que revisar los cambios a mano. Antes de actualizar cierra el editor y el servidor.
+
+## Pruebas
+
+Con pytest instalado en el mismo entorno, ejecuta `.venv/bin/python -m pytest pruebas/test_macos.py`. Las pruebas de
+claves usan un almacén en memoria. Para comprobar el dispositivo físico hay que jugar con VoiceOver y su línea braille,
+conectar y desconectar los auriculares y probar los botones y la vibración del mando. Las pruebas sin ventana no
+verifican el orden audible ni la interrupción de frases en cada versión de VoiceOver.

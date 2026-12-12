@@ -15,7 +15,7 @@ import urllib.parse
 import webbrowser
 import zipfile
 
-from . import registro, rutas
+from . import registro, rutas, portapapeles
 from .menus import Menu, Opcion
 
 DONDE_ENVIAR = "https://github.com/hxebolax/PuertoBravo/issues"
@@ -103,7 +103,7 @@ def direccion_incidencia(archivo=""):
 def copiar_ruta(ruta):
     """Copia la ruta del ZIP al portapapeles de Windows, para pegarla al adjuntar. Devuelve si se pudo."""
     if os.name != "nt":
-        return False
+        return portapapeles.copiar(ruta)
     try:
         clip = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "clip.exe")
         subprocess.run([clip], input=ruta.encode("utf-16-le"), check=True, timeout=5,

@@ -41,12 +41,19 @@ def instrucciones():
 
 def moderno(ins=None):
     """¿Tiene todo lo que exige la numpy oficial? Si Windows no sabe contestar, se toma como que no: lo seguro."""
+    if ins is None and sys.platform == "darwin":
+        # El instalador ya eligió las bibliotecas nativas del Mac.
+        return True
     ins = instrucciones() if ins is None else ins
     return bool(ins) and all(ins.get(n) for n in NECESARIAS)
 
 
 def memoria():
     """(gigas en total, gigas libres) de la memoria del equipo, o (None, None) si no se puede saber."""
+    if sys.platform == "darwin":
+        import psutil
+        ram = psutil.virtual_memory()
+        return ram.total / 2 ** 30, ram.available / 2 ** 30
     if os.name != "nt":
         return None, None
     try:
@@ -145,6 +152,17 @@ def avisar_incompatible(registro=None):
         pass
     try:
         import ctypes
+        if sys.platform == "darwin":
+            _aviso_mac(AVISO)
+            return
         ctypes.windll.user32.MessageBoxW(None, AVISO, tr("Puerto Bravo: Ley del Asfalto"), 0x10 | 0x10000)     # icono de error, en primer plano
     except Exception:
         pass
+
+
+def _aviso_mac(texto):
+    import AppKit as ak
+    alerta = ak.NSAlert.alloc().init()
+    alerta.setMessageText_(tr("Puerto Bravo: Ley del Asfalto"))
+    alerta.setInformativeText_(texto)
+    alerta.runModal()

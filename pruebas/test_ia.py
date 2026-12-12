@@ -392,6 +392,12 @@ def test_el_modelo_local_muere_con_el_juego(tmp_path):
     assert atado == "True"
 
     def vivo(pid):
+        if sys.platform == "darwin":
+            try:
+                os.kill(int(pid), 0)
+                return True
+            except ProcessLookupError:
+                return False
         salida = subprocess.run(["tasklist", "/fi", f"PID eq {pid}", "/fo", "csv", "/nh"], capture_output=True, text=True, encoding="mbcs", errors="replace").stdout
         return f'"{pid}"' in salida
     assert vivo(pid)

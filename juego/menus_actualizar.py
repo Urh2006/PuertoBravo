@@ -1,12 +1,13 @@
 """Menú de actualizaciones y aviso al arrancar."""
 from .i18n import tr
+from .rutas import abrir as abrir_destino
 import os
 import sys
 import threading
 
 import pygame
 
-from . import VERSION, actualizador as A, registro
+from . import VERSION, actualizador as A, registro, actualizar_macos
 from .menus import EntradaTexto, Menu, Opcion
 
 TEXTO_FUENTE = {"servidor": tr("el servidor del juego"), "github": "GitHub", "ambas": tr("las dos, el servidor del juego y GitHub"), "personalizada": tr("una dirección personalizada")}
@@ -145,6 +146,25 @@ def buscar(app, al_no_haber=None):
     app.abrir(Tarea(app, tr('Buscando actualizaciones en {v}').format(v=(TEXTO_FUENTE[cfg['act_fuente']])), trabajo, fin))
 
 
+def _actualizar_mac(app, info):
+    if app.partida is not None:
+        app.decir(tr("Vuelve al menú principal para instalar la actualización."), True)
+        return
+
+    def trabajo(tarea):
+        return actualizar_macos.preparar(getattr(info, "revision_mac", ""))
+
+    def fin(preparada, error):
+        if error is not None:
+            app.son("error")
+            app.decir(str(error) if isinstance(error, (ValueError, A.Cancelado)) else tr("No se pudo actualizar el juego."), True)
+        elif app.partida is None:
+            app.actualizacion_mac = preparada
+            app.salir()
+
+    app.abrir(Tarea(app, tr("Actualizar Puerto Bravo para macOS"), trabajo, fin))
+
+
 def ofrecer(app, info):
     megas = max(1, round(info.tamano / (1024 * 1024)))
 
@@ -157,6 +177,10 @@ def ofrecer(app, info):
         if getattr(app, "act_lista", None) or getattr(app, "act_preparacion", None):
             app.cerrar(m)
             _reanudar(app, info)
+            return
+        if sys.platform == "darwin" and not app.pruebas:
+            app.cerrar(m)
+            _actualizar_mac(app, info)
             return
         if not A.puede_instalar():
             app.son("error")
@@ -172,7 +196,7 @@ def ofrecer(app, info):
         descargar(app, info)
     m = Menu(app, tr('Hay una versión nueva, la {version}. Tienes la {VERSION}').format(version=(info.version), VERSION=(VERSION)), [
         Opcion(tr("Leer las novedades"), novedades, ayuda=tr("Te lee lo que trae la versión nueva antes de decidir si la instalas.")),
-        Opcion(tr('Descargar e instalar ahora, {megas} megas').format(megas=(megas)), instalar,
+        Opcion(tr("Actualizar Puerto Bravo para macOS") if sys.platform == "darwin" and not app.pruebas else tr('Descargar e instalar ahora, {megas} megas').format(megas=(megas)), instalar,
                ayuda=tr("Descarga la versión nueva, comprueba que es auténtica, cierra el juego, lo actualiza y lo vuelve a abrir. Tus partidas, tus opciones, tu música y tus mods no se tocan.")),
         Opcion(tr("Ahora no"), lambda: app.cerrar(m)),
     ])
@@ -546,9 +570,15 @@ PASOS_A_MANO = (
 
 def a_mano(app):
     """Los pasos para actualizar sin el actualizador: para cuando un antivirus, un filtro de red o los permisos no dejan."""
+    if sys.platform == "darwin" and not app.pruebas:
+        app.decir(tr("En macOS se actualiza desde el código fuente. Cierra el juego, el editor y el servidor. "
+                     "Desde la carpeta del juego, actualiza la rama principal con git pull --ff-only y ejecuta preparar_macos.command. "
+                     "No instales el ZIP de Windows."), True)
+        return
+
     def abrir_pagina():
         try:
-            os.startfile(A.PAGINA_DESCARGAS)
+            abrir_destino(A.PAGINA_DESCARGAS)
             app.decir(tr("Se abre la página de descargas en tu navegador. El juego sigue aquí."), True)
         except (OSError, AttributeError):
             app.son("error")
@@ -556,7 +586,7 @@ def a_mano(app):
 
     def abrir_carpeta():
         try:
-            os.startfile(A.carpeta_programa())
+            abrir_destino(A.carpeta_programa())
             app.decir(tr("Se abre la carpeta del juego en el explorador de Windows: ahí es donde hay que copiar lo que trae el ZIP."), True)
         except (OSError, AttributeError):
             app.son("error")
@@ -649,6 +679,9 @@ def paso(app):
         return
     app.act_aviso = None
     app.son("evento")
+    if sys.platform == "darwin" and not app.pruebas and app.cfg["act_instalar_solo"] and getattr(info, "revision_mac", ""):
+        _actualizar_mac(app, info)
+        return
     if app.cfg["act_instalar_solo"] and A.puede_instalar() and not A.problema_para_descargar(info, libre=getattr(app, "act_libre", None), escribible=getattr(app, "act_escribible", None)):
         registro.info("actualizar", "Instalación sola al arrancar", version=info.version)
         app.decir(tr('Hay una versión nueva del juego, la {version}, y la instalas sola, como pediste en Opciones, Actualizaciones. Escape la cancela.').format(version=(info.version)))

@@ -1,10 +1,11 @@
 """Salida de voz y braille mediante el lector de pantalla (NVDA, JAWS...) o SAPI."""
 from .i18n import tr
 import re
+import sys
 import time
 from collections import deque
 
-from . import formato, genero, palabras, registro
+from . import formato, genero, lector, palabras, registro, voz_macos
 
 # Mientras repasas el historial, los mensajes que llegan no te llevan al final: si no, con el GPS o los partes del día
 # hablando, Re Pág se quedaba siempre en el mismo mensaje. Se deja de repasar al llegar al último o tras este rato quieto.
@@ -25,6 +26,7 @@ def resumir(texto):
 class Voz:
     def __init__(self, sapi=False, muda=False):
         self.historial = deque(maxlen=300)
+        self.texto_actual = ""
         self.cursor = 0
         self.repaso_t = -1e9         # cuándo se pulsó por última vez Re Pág o Av Pág
         # Aparte, solo lo que dicen los demás jugadores y el servidor (chat, avisos, quién entra y sale): se repasa con
@@ -43,18 +45,24 @@ class Voz:
 
     def _iniciar(self, sapi):
         try:
-            if sapi:
+            if sapi and sys.platform == "darwin":
+                self.salida = voz_macos.SalidaMac(True)
+                self.sapi = True
+                self.ajustar_sapi(*self._ajustes)
+            elif sapi:
                 from accessible_output2.outputs.sapi5 import SAPI5
                 self.salida = SAPI5()
                 self.sapi = True
                 self.ajustar_sapi(*self._ajustes)
             else:
                 # Con su propia caché de COM y sin rendirse si JAWS falla: prueba NVDA, SAPI... (juego/lector.py)
-                from . import lector
                 self.salida = lector.crear_salida(avisar=lambda nombre, mensaje, e: registro.aviso(
                     "voz", "Salida de voz %s: %s" % (nombre, mensaje), error="%s: %s" % (type(e).__name__, e)))
                 self.sapi = False
-                if not self.salida.outputs:
+                if isinstance(self.salida, voz_macos.SalidaMac):
+                    self.sapi = not self.salida.lector()
+                    self.ajustar_sapi(*self._ajustes)
+                elif not self.salida.outputs:
                     registro.aviso("voz", "Ningún lector de pantalla disponible; se usa la voz de Windows")
                     self._iniciar(True)
         except Exception:
@@ -74,7 +82,7 @@ class Voz:
         """Velocidad, tono y volumen de la voz de Windows. Con un lector de pantalla no hace nada: eso se ajusta en el lector."""
         self._ajustes = (velocidad, tono, volumen)
         s = self.salida
-        if not self.sapi or s is None or self.muda:
+        if s is None or self.muda or (not self.sapi and sys.platform != "darwin"):
             return
         for poner, valor, minimo, maximo in ((getattr(s, "set_rate", None), velocidad, -10, 10), (getattr(s, "set_pitch", None), tono, -10, 10),
                                              (getattr(s, "set_volume", None), volumen, 0, 100)):
@@ -93,6 +101,7 @@ class Voz:
         texto = formato.en_moneda(texto)             # el dinero, en la moneda de donde estás (sin una propia, tal cual)
         if self.detalle == "poco":
             texto = resumir(texto)
+        self.texto_actual = texto
         registro.voz(texto)
         if self.al_hablar is not None:
             self.al_hablar(texto)
@@ -107,18 +116,21 @@ class Voz:
             return
         try:
             self.salida.speak(texto, interrupt=interrumpir)
+            if isinstance(self.salida, voz_macos.SalidaMac):
+                self.sapi = not self.salida.ultimo_lector
             try:
                 self.salida.braille(texto)
             except Exception:
                 pass
         except Exception:
-            pass
+            registro.excepcion("voz", "No se pudo emitir el mensaje")
 
     def mostrar(self, texto):
         """Para cuando suena una voz grabada: el texto no se lee, pero va al braille, al historial y al registro."""
         texto = genero.resolver(str(texto))
         texto = palabras.pulir(texto)
         texto = formato.en_moneda(texto)
+        self.texto_actual = texto
         registro.voz(texto)
         self._guardar(texto)
         if self.muda:
@@ -134,6 +146,8 @@ class Voz:
     def hablando(self):
         """¿Sigue hablando la voz de Windows? True o False. None si no se puede saber: con un lector de pantalla, el juego
         no sabe cuándo acaba de hablar (las escenas seguidas le dan el rato de leer la frase, menus.Dialogo)."""
+        if isinstance(self.salida, voz_macos.SalidaMac):
+            return self.salida.hablando()
         if self.muda or not self.sapi or self.salida is None:
             return None
         try:

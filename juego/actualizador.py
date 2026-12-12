@@ -30,6 +30,7 @@ import base64
 import hashlib
 import hmac
 import json
+import ntpath
 import os
 import shutil
 import subprocess
@@ -343,7 +344,7 @@ def _info(m, url_manifiesto, fuente, ambas):
     tamano = m.get("size")
     if not version_valida(version):                      # solo cifras y puntos: va escrita en el .bat del instalador
         raise ErrorFirma(tr("El número de la versión anunciada no es válido."))
-    if not archivo or os.path.basename(archivo) != archivo or not archivo.lower().endswith(".zip"):
+    if not archivo or ntpath.basename(archivo) != archivo or not archivo.lower().endswith(".zip"):
         raise ErrorFirma(tr("El nombre del archivo de la versión no es válido."))
     if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
         raise ErrorFirma(tr("La huella del archivo de la versión no es válida."))
@@ -369,7 +370,9 @@ def _info(m, url_manifiesto, fuente, ambas):
                 pass
     if not urls:
         raise ErrorFirma(tr("La versión no indica de dónde descargarla."))
-    return Info(version, archivo, sha, tamano, urls, notas_en_mi_idioma(m), fuente)
+    info = Info(version, archivo, sha, tamano, urls, notas_en_mi_idioma(m), fuente)
+    info.revision_mac = str(m.get("macos_commit", ""))
+    return info
 
 
 def notas_en_mi_idioma(m):
@@ -1243,7 +1246,20 @@ def _mi_sesion():
 
 
 def proceso_vivo(pid, exe=""):
-    """¿Sigue en marcha ese proceso, y es ese programa? Se pregunta a Windows por su número."""
+    """¿Sigue en marcha ese proceso, y es ese programa?"""
+    if sys.platform == "darwin":
+        import psutil
+        try:
+            proceso = psutil.Process(int(pid))
+            if proceso.status() == psutil.STATUS_ZOMBIE:
+                return False
+            if not exe:
+                return True
+            # En macOS el lanzador del entorno ejecuta el intérprete de Python.app.
+            esperado = psutil.Process().exe() if exe == sys.executable else exe
+            return os.path.samefile(proceso.exe(), esperado)
+        except (psutil.Error, OSError, ValueError):
+            return False
     try:
         sin_ventana = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         salida = subprocess.run([de_windows("tasklist.exe"), "/fi", 'PID eq {int}'.format(int=(int(pid))), "/fo", "csv", "/nh"], capture_output=True, timeout=10,

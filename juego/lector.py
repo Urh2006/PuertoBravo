@@ -17,6 +17,8 @@ import shutil
 import sys
 import tempfile
 
+from . import voz_macos
+
 _ruta = None
 
 
@@ -116,9 +118,15 @@ def crear_salida(avisar=None, clases=None):
 
     avisar(nombre, mensaje, excepcion) recibe cada fallo para el registro. Devuelve la salida (con .outputs, la lista de
     las que se han abierto, y .fallidas, las que no)."""
+    if sys.platform == "darwin" and clases is None:
+        return voz_macos.SalidaMac()
     preparar_cache_com()
-    from accessible_output2.outputs.auto import Auto
-    from accessible_output2.outputs.base import OutputError
+    if clases is not None and sys.platform == "darwin":
+        # Las salidas inyectadas tienen su propia interfaz y no necesitan COM.
+        Auto, OutputError = object, ()
+    else:
+        from accessible_output2.outputs.auto import Auto
+        from accessible_output2.outputs.base import OutputError
 
     class SalidaSegura(Auto):
         def __init__(self):

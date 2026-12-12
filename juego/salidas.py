@@ -12,6 +12,9 @@ principio con los de cada motor.
 """
 import ctypes
 import os
+import sys
+
+from . import coreaudio
 
 _WINMM = None
 
@@ -46,6 +49,8 @@ def _caps():
 
 def disponibles():
     """Los nombres (cortos) de las salidas de sonido conectadas ahora mismo. Lista vacía si no se puede saber."""
+    if sys.platform == "darwin":
+        return coreaudio.disponibles()
     w = _winmm()
     if not w:
         return []
@@ -63,6 +68,8 @@ def disponibles():
 
 def por_defecto():
     """El nombre (corto) de la salida que Windows tiene ahora por defecto. Cadena vacía si no se puede saber."""
+    if sys.platform == "darwin":
+        return coreaudio.por_defecto()
     w = _winmm()
     if not w:
         return ""

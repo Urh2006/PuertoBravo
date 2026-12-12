@@ -1,5 +1,7 @@
 # Puerto Bravo: Ley del Asfalto
 
+[macOS and VoiceOver](docs/macos.md) · Run `./preparar_macos.command` in the game checkout with Homebrew installed, then open **Puerto Bravo.app**.
+
 **Language of this document:** [Español](README.md) · English · [Tiếng Việt](README_vi.md) · [Português do Brasil](README_pt.md) · [Русский](README_ru.txt) · [Polski](README_pl.txt) · [简体中文](README_zh.txt)
 
 **Short plain-text summary, the one that comes with the game:** [Español](LEEME.txt) · [English](README_en.txt) · [Tiếng Việt](README_vi.txt) · [Português do Brasil](README_pt.txt) · [Русский](README_ru.txt) · [Polski](README_pl.txt) · [简体中文](README_zh.txt)

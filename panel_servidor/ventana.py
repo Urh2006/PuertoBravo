@@ -12,6 +12,7 @@ Reglas de esta ventana:
   parar y el resultado de una orden que se da con un botón.
 """
 from juego.i18n import tr
+from juego.rutas import abrir as abrir_destino
 import os
 import socket
 import threading
@@ -1123,7 +1124,7 @@ class VentanaPanel(wx.Frame):
 
     def _abrir(self, ruta):
         try:
-            os.startfile(ruta)
+            abrir_destino(ruta)
         except (OSError, AttributeError) as e:
             mostrar_error(self, tr("No se ha podido abrir %s.\n%s") % (ruta, e))
 

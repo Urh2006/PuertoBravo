@@ -181,12 +181,12 @@ def _preparar_filtro():
     casa = os.path.expanduser("~")
     if casa and casa != "~":
         _rutas_ocultas.append((casa, tr("<carpeta de usuario>")))
-    for var in ("TEMP", "TMP", "APPDATA", "LOCALAPPDATA", "USERPROFILE"):
+    for var in ("TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA", "USERPROFILE"):
         v = os.environ.get(var)
         if v and len(v) > 3:
             _rutas_ocultas.append((v, f"<{var.lower()}>"))
     _rutas_ocultas.sort(key=lambda par: len(par[0]), reverse=True)
-    for var in ("USERNAME", "COMPUTERNAME", "USERDOMAIN"):
+    for var in ("USERNAME", "USER", "COMPUTERNAME", "USERDOMAIN"):
         v = os.environ.get(var)
         if v and len(v) >= 3:
             _ocultos.add(v)
@@ -497,6 +497,10 @@ def estado(forzar=False):
 # ------------------------------------------------------------------ sistema.txt
 def _memoria():
     try:
+        if sys.platform == "darwin":
+            import psutil
+            ram = psutil.virtual_memory()
+            return tr('{v:.1f} GB en total, {v2:.1f} GB libres').format(v=ram.total / 2 ** 30, v2=ram.available / 2 ** 30)
         import ctypes
 
         class Estado(ctypes.Structure):

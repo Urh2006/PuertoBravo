@@ -63,7 +63,10 @@ def test_si_no_carga_ninguna_lo_dice_y_no_se_cae(monkeypatch, tmp_path):
     import ctypes
     import juego.voz
     monkeypatch.setattr(juego.voz, "Voz", VozDePega)
-    monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", lambda *a: cuadros.append(a[1]), raising=False)
+    if sys.platform == "darwin":
+        monkeypatch.setattr(P, "_aviso_mac", cuadros.append)
+    else:
+        monkeypatch.setattr(ctypes.windll.user32, "MessageBoxW", lambda *a: cuadros.append(a[1]), raising=False)
     registro.iniciar("juego", str(tmp_path / "logs"), "0.0", graves=False)
     try:
         P.avisar_incompatible(registro)

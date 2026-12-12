@@ -1,4 +1,5 @@
 """Jugar con amigos: servidor propio, contraseña, presencia, mensajes, GPS, dinero y expulsión."""
+import sys
 import time
 
 import pygame
@@ -103,6 +104,14 @@ def test_cortes_de_conexion_como_los_de_un_filtro_de_red(robot):
     vivos = []
     cuenta = {"n": 0}
 
+    def cerrar(conexion):
+        # En POSIX, close por sí solo no despierta a otro hilo bloqueado en recv.
+        try:
+            conexion.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        conexion.close()
+
     def puente(a, b):
         try:
             while True:
@@ -126,7 +135,7 @@ def test_cortes_de_conexion_como_los_de_un_filtro_de_red(robot):
                 return
             cuenta["n"] += 1
             if cuenta["n"] == 1:
-                c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, __import__("struct").pack("hh", 1, 0))
+                c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, __import__("struct").pack("hh" if sys.platform == "win32" else "ii", 1, 0))
                 c.close()                                  # corte en seco, como haría un filtro
                 continue
             s = socket.create_connection(("127.0.0.1", srv.puerto))
@@ -140,16 +149,16 @@ def test_cortes_de_conexion_como_los_de_un_filtro_de_red(robot):
         assert ok and cuenta["n"] == 2, texto                   # el primer intento se cortó y el segundo entró
         # corte en mitad de la partida: vuelve a entrar sin intervención
         for c, s in vivos:
-            c.close()
-            s.close()
+            cerrar(c)
+            cerrar(s)
         del vivos[:]
         assert _esperar(lambda: "ya está recuperada" in robot.dicho(), robot, 8)
         assert p.online_activo() and cuenta["n"] == 3
         # si el anfitrión desaparece del todo, se avisa con la pista de los filtros y se sigue jugando
-        escucha.close()
+        cerrar(escucha)
         for c, s in vivos:
-            c.close()
-            s.close()
+            cerrar(c)
+            cerrar(s)
         assert _esperar(lambda: not p.online_activo(), robot, 12)
         assert "Se ha perdido la conexión" in robot.dicho() and "AdGuard" in robot.dicho()
     finally:

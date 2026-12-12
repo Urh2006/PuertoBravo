@@ -6,6 +6,7 @@ tiene que poder hacerse con el mando, por botón, combinación, palanca o menú 
 excepciones con su razón. Así una tecla nueva no se queda sin mando sin que nadie se entere.
 """
 import os
+import sys
 import re
 
 import pygame
@@ -530,7 +531,8 @@ def test_con_el_teclado_los_cuadros_de_texto_siguen_igual_y_tabulador_propone(ro
     assert hecho == ["Uno"]
     sin = EntradaTexto(app, "Sin propuestas", hecho.append)
     app.abrir(sin)
-    f2 = " F2 abre el cuadro de texto de Windows." if cuadro_windows.disponible() else ""      # foro 1052 (1.8.6)
+    sistema = "macOS" if sys.platform == "darwin" else "Windows"
+    f2 = f" F2 abre el cuadro de texto de {sistema}." if cuadro_windows.disponible() else ""      # foro 1052 (1.8.6)
     assert _ultimo(robot) == "Sin propuestas. Escribe y pulsa Intro. Escape cancela." + f2 + " Vacío"
     robot.tecla(pygame.K_ESCAPE)
 

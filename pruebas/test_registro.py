@@ -1,5 +1,6 @@
 """El registro de sesión: completo para depurar, sin nada personal, y con cinco sesiones como mucho."""
 import os
+import platform
 import shutil
 import threading
 
@@ -131,7 +132,7 @@ def test_sesion_completa_sin_nada_personal(con_registro):
     os.makedirs(rutas.carpeta_data("radio", "mi_musica"), exist_ok=True)
     registro.escribir_sistema(registro.datos_del_juego(app))
     sistema = _leer(carpeta, "sistema.txt")
-    for dato in ("versión: ", "sistema: Windows", "memoria: ", f"sonidos cargados: {SONIDOS}", "mods: ", "costa_dorada", "packs de sonidos: ", "realista", "conduccion: asistida",
+    for dato in ("versión: ", f"sistema: {platform.platform()}", "memoria: ", f"sonidos cargados: {SONIDOS}", "mods: ", "costa_dorada", "packs de sonidos: ", "realista", "conduccion: asistida",
                  "act_fuente: servidor", "adultos: False", "archivos de radio: ", "nombre propio en la red: sí"):
         assert dato in sistema, dato
     for no in ("red_nombre", "red_ultima", "act_url", "MiNombreReal", "83.45", "mi.servidor", ".mp3"):

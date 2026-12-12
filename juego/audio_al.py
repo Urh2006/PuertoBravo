@@ -54,6 +54,12 @@ def entorno_de(ambiente):
 
 def ruta_dll():
     """Dónde está la biblioteca: junto al ejecutable en el juego compilado, o en terceros en el código fuente."""
+    if sys.platform == "darwin":
+        for prefijo in ("/opt/homebrew", "/usr/local"):
+            ruta = os.path.join(prefijo, "opt/openal-soft/lib/libopenal.dylib")
+            if os.path.isfile(ruta):
+                return ruta
+        return ""
     base = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else rutas.base()
     for r in (os.path.join(base, "lib", "soft_oal.dll"), os.path.join(base, "soft_oal.dll"), os.path.join(rutas.base(), "terceros", "openal_soft", "soft_oal.dll")):
         if os.path.exists(r):
@@ -62,7 +68,7 @@ def ruta_dll():
 
 
 def disponible():
-    return bool(ruta_dll()) and os.name == "nt"
+    return bool(ruta_dll()) and (os.name == "nt" or sys.platform == "darwin")
 
 
 def _cargar(ruta):

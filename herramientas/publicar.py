@@ -176,7 +176,12 @@ def publicar(destino=None, dist=DIST, prueba=False):
     print(f"Comprimiendo {dist} ...")
     comprimir(dist, ruta_zip)
     base_servidor = A.URL_SERVIDOR.rsplit("/", 1)[0] + "/" + (SUB_PRUEBAS + "/" if prueba else "")
+    # Solo si se ha probado y autorizado también la revisión pública correspondiente al Mac.
+    revision_mac = os.environ.get("PUERTOBRAVO_COMMIT_MACOS", "")
+    if revision_mac and (len(revision_mac) != 40 or any(c not in "0123456789abcdef" for c in revision_mac)):
+        raise SystemExit("PUERTOBRAVO_COMMIT_MACOS debe ser la huella completa de la revisión probada.")
     manifiesto = firmar({
+        **({"macos_commit": revision_mac} if revision_mac else {}),
         "version": VERSION, "file": nombre, "sha256": A.sha256_de(ruta_zip), "size": os.path.getsize(ruta_zip),
         "url": base_servidor + nombre,
         "espejos": {} if prueba else {"github": f"https://github.com/{A.REPOSITORIO_GITHUB}/releases/download/v{VERSION}/{nombre}"},

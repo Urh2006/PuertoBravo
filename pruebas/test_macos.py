@@ -1,0 +1,116 @@
+"""Contratos del puerto con VoiceOver, Core Audio, el llavero y Finder."""
+import os
+import plistlib
+import sys
+import types
+
+import pytest
+
+from juego import audio, dpapi, ia_macos, lector, voz_macos, voz, rutas, vozgen
+from herramientas import lanzadores_macos
+
+pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="integración de macOS")
+
+
+def test_lector_y_braille_sin_duplicar_una_frase_grabada(monkeypatch):
+    anuncios, linea = [], []
+    monkeypatch.setattr(voz_macos.SalidaMac, "lector", lambda self: True)
+    monkeypatch.setattr(voz_macos, "anunciar", lambda t, i: anuncios.append((t, i)))
+    monkeypatch.setattr(voz_macos, "publicar", linea.append)
+    v = voz.Voz()
+    assert isinstance(lector.crear_salida(), voz_macos.SalidaMac)
+    v.decir("Opciones", True, guardar=False)
+    assert v.texto_actual == "Opciones" and not v.historial
+    v.decir("Puerto")
+    v.mostrar("Diálogo")
+    assert anuncios[:2] == [("Opciones", True), ("Puerto", False)]
+    assert all(t != "Diálogo" for t, _ in anuncios)
+    assert linea == ["Opciones", "Puerto", "Diálogo"]
+    assert v.ultimo() == "Diálogo" and v.hablando() is None
+
+
+def test_voz_del_sistema_ajustes_y_vuelta_a_voiceover(monkeypatch):
+    import AVFoundation as av
+    lector_activo = [False]
+    frases, avisos = [], []
+    monkeypatch.setattr(voz_macos.SalidaMac, "lector", lambda self: lector_activo[0] and not self.forzar)
+    monkeypatch.setattr(voz_macos, "anunciar", lambda t, i: avisos.append(t))
+    monkeypatch.setattr(voz_macos, "publicar", lambda t: None)
+    v = voz.Voz()
+    motor = types.SimpleNamespace(isSpeaking=lambda: bool(frases), speakUtterance_=frases.append,
+                                  stopSpeakingAtBoundary_=lambda n: frases.clear())
+    v.salida.motor = motor
+    v.ajustar_sapi(5, -10, 70)
+    v.decir("Hola")
+    assert v.hablando() and frases[0].rate() > av.AVSpeechUtteranceDefaultSpeechRate
+    assert frases[0].pitchMultiplier() == 0.5 and frases[0].volume() == pytest.approx(0.7)
+    lector_activo[0] = True
+    v.decir("Adiós")
+    assert avisos == ["Adiós"] and not frases and not v.sapi
+
+
+def test_proteccion_del_archivo_de_claves():
+    original = b"solo para la prueba"
+    protegido = dpapi.proteger(original)
+    assert original not in protegido and dpapi.desproteger(protegido) == original
+    with pytest.raises(OSError):
+        dpapi.desproteger(protegido[:-8])
+
+
+def test_salida_elegida_y_reserva():
+    sd = types.SimpleNamespace(query_hostapis=lambda: [{"name": "Core Audio", "devices": [0, 1, 2], "default_output_device": 1}],
+                               query_devices=lambda d: {"name": ["Micro", "Mac", "USB"][d], "max_output_channels": 2 if d else 0})
+    assert audio.Mezclador._dispositivo(sd) == 1
+    assert audio.Mezclador._dispositivo(sd, "USB") == 2
+    assert audio.Mezclador._dispositivo(sd, "Micro") is None
+    assert audio._ajustes_salida(sd) is None
+
+
+def test_arquitecturas(monkeypatch):
+    monkeypatch.setattr(ia_macos.platform, "machine", lambda: "arm64")
+    assert ia_macos.programa()["url"].endswith("-arm64.tar.gz")
+    assert set(vozgen.capacidades().values()) == {None}
+    monkeypatch.setattr(ia_macos.platform, "machine", lambda: "x86_64")
+    assert ia_macos.programa()["url"].endswith("-x64.tar.gz")
+
+
+def test_lanzadores_y_finder(tmp_path, monkeypatch):
+    lanzadores_macos.crear(tmp_path)
+    assert len(list(tmp_path.glob("*.app"))) == 3
+    for app in tmp_path.glob("*.app"):
+        contenido = app / "Contents"
+        datos = plistlib.loads((contenido / "Info.plist").read_bytes())
+        assert os.access(contenido / "MacOS" / datos["CFBundleExecutable"], os.X_OK)
+    abierto = []
+    monkeypatch.delattr(os, "startfile")
+    monkeypatch.setattr(rutas.subprocess, "run", lambda args: abierto.append(args) or types.SimpleNamespace(returncode=0))
+    rutas.abrir("Mi música")
+    assert abierto == [["/usr/bin/open", "--", "Mi música"]]
+
+
+def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch):
+    from juego import actualizar_macos as mac
+    llamadas = []
+    estado = {"branch": "main", "status": "", "rev-parse": "a" * 40}
+
+    def git(*args):
+        llamadas.append(args)
+        return estado.get(args[0], "")
+
+    monkeypatch.setattr(mac, "_git", git)
+    for invalida in ("", "main", "--all", "a" * 39, "x" * 40):
+        with pytest.raises(ValueError):
+            mac.preparar(invalida)
+    assert not llamadas
+    estado["branch"] = "desarrollo"
+    with pytest.raises(ValueError):
+        mac.preparar("b" * 40)
+    estado["branch"] = "main"
+    preparada = mac.preparar("b" * 40)
+    assert ("merge-base", "--is-ancestor", *preparada) in llamadas
+    estado["status"] = " M main.py"
+    assert not mac.instalar(*preparada)
+    assert all(orden[0] != "merge" for orden in llamadas)
+    estado["status"] = ""
+    assert mac.instalar(*preparada)
+    assert llamadas[-1] == ("merge", "--ff-only", "--no-overwrite-ignore", "b" * 40)

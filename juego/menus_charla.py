@@ -175,7 +175,12 @@ def opciones_ia(app):
     def pedir_clave(s):
         def abrir():
             def hecho(t):
-                protegida = ia.guardar_clave(t, s)
+                try:
+                    protegida = ia.guardar_clave(t, s)
+                except OSError:
+                    app.son("error")
+                    app.decir(tr("No se pudo guardar la clave. Comprueba los permisos de tu cuenta."), True)
+                    return
                 if not t.strip():
                     app.decir(tr("Clave borrada."), True)
                 elif protegida:

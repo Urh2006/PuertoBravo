@@ -72,3 +72,8 @@ data/voces/propias/
 # El servidor en linea, cuando se arranca desde el proyecto: su configuracion y sus datos son de cada cual
 /servidor.conf
 /datos_servidor/
+
+# Lanzadores locales de macOS y registro de los mods instalados
+/*.app/
+.DS_Store
+data/mods_de_serie.json

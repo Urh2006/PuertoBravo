@@ -2,6 +2,7 @@
 
 Sale de juego/menus_juego.py (issue 102, 1.8.5). menus_juego lo vuelve a importar: todo se llama como antes."""
 from .i18n import tr
+from .rutas import abrir as abrir_destino
 import os
 from . import ayuda, i18n, packs, rutas
 from .menus import Menu, Opcion
@@ -21,7 +22,7 @@ def abrir_mi_musica(app):
     ruta = app.radio.usuario
     try:
         os.makedirs(ruta, exist_ok=True)
-        os.startfile(ruta)
+        abrir_destino(ruta)
         app.decir(tr('Carpeta de mi música abierta en el Explorador de Windows. Ahora {_canciones_txt}. Copia en ella tus canciones y sintoniza Mi música en la radio de un vehículo.').format(_canciones_txt=(_canciones_txt(app))), True)
     except (OSError, AttributeError):
         app.son("error")
@@ -52,7 +53,7 @@ def mi_musica(app):
 def abrir_manual(app):
     ruta = i18n.doc("manual")
     try:
-        os.startfile(ruta)
+        abrir_destino(ruta)
         app.decir(tr("Abriendo el manual en tu navegador."), True)
     except (OSError, AttributeError):
         app.son("error")

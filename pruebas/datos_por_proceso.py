@@ -52,7 +52,7 @@ def borrar(ruta):
     for e in entradas:
         try:
             if _es_enlace(e):
-                if e.is_dir():
+                if e.is_dir() and not e.is_symlink():
                     os.rmdir(e.path)
                 else:
                     os.unlink(e.path)
@@ -93,6 +93,9 @@ def _montar(origen, destino, copiar, por_dentro):
                 for n in sorted(de_serie(e.name)):
                     if os.path.isfile(os.path.join(e.path, n)):
                         shutil.copy2(os.path.join(e.path, n), os.path.join(d, n))
+            elif os.name != "nt" and os.path.basename(origen) == "voces":
+                # os.walk no entra en directorios simbólicos. Enlazar cada grabación conserva el índice real.
+                shutil.copytree(e.path, d, copy_function=os.symlink)
             elif e.name in copiar:
                 shutil.copytree(e.path, d, symlinks=True)
             elif e.name in por_dentro:

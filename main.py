@@ -13,10 +13,21 @@ _UNICA = None
 def ya_abierto():
     """¿Hay otro Puerto Bravo abierto? En Windows, con un cerrojo con nombre. Las copias de pruebas pueden abrir varios."""
     global _UNICA
-    if sys.platform != "win32":
+    if sys.platform not in ("win32", "darwin"):
         return False
     from juego import enlinea
     if enlinea.varias_instancias():
+        return False
+    if sys.platform == "darwin":
+        import fcntl
+        from juego import rutas
+        archivo = open(os.path.join(rutas.carpeta_data("config"), "juego.lock"), "a")
+        try:
+            fcntl.flock(archivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            archivo.close()
+            return True
+        _UNICA = archivo
         return False
     try:
         import ctypes
@@ -60,6 +71,9 @@ def main():
         registro.cerrar()
         raise
     app.bucle()
+    if sys.platform == "darwin" and getattr(app, "actualizacion_mac", None):
+        from juego import actualizar_macos
+        actualizar_macos.reiniciar(app.actualizacion_mac)
     return 0
 
 

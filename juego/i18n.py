@@ -20,6 +20,7 @@ Para el juego de las pruebas, la variable de entorno PUERTOBRAVO_IDIOMA manda so
 import json
 import os
 import re
+import sys
 
 from . import rutas
 
@@ -128,6 +129,9 @@ def disponibles():
 def idioma_del_sistema():
     """El código de dos letras del idioma de Windows (o del sistema), en minúsculas. Cadena vacía si no se sabe."""
     try:
+        if sys.platform == "darwin":
+            from Foundation import NSLocale
+            return NSLocale.preferredLanguages()[0][:2].lower()
         import ctypes
         import locale
         lcid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
@@ -244,9 +248,13 @@ def tr(texto):
     """El texto en el idioma del juego. En español, o si no está en el catálogo, tal cual."""
     if _estado["idioma"] is None:
         cargar()
-    if not _estado["textos"] or not isinstance(texto, str):
+    if not isinstance(texto, str):
         return texto
-    return _estado["textos"].get(texto, texto)
+    traducido = _estado["textos"].get(texto, texto)
+    if sys.platform == "darwin" and "Windows" in texto and "Windows" in traducido:
+        if any(p in texto.lower() for p in ("voz", "cuadro", "salida", "sonido", "explorador", "cuenta", "portapapeles")):
+            return traducido.replace("Explorador de Windows", "Finder").replace("Windows Explorer", "Finder").replace("Windows", "macOS")
+    return traducido
 
 
 # ------------------------------------------------------------------ lo que dice el servidor
@@ -532,6 +540,8 @@ def al_idioma_de_ahora(obj, respetar=()):
 
 def fuentes_ventana():
     """Las letras de la ventana del juego según el idioma: Segoe UI no tiene los caracteres del chino (1.8.4)."""
+    if sys.platform == "darwin":
+        return "pingfangsc,arialunicode,arial" if actual() == "zh" else "arial,helvetica"
     if actual() == "zh":
         return "microsoftyaheiui,microsoftyahei,simhei,simsun,segoeui,arial"
     return "segoeui,arial"

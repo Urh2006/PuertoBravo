@@ -13,6 +13,7 @@ import threading
 
 from . import actualizador as A, i18n, registro, rutas
 from .i18n import tr
+from .rutas import abrir as abrir_destino
 
 ARCHIVO = "comunidad.json"
 DESCARGADA = "comunidad_descargada.json"          # en data: la última lista publicada que se ha bajado
@@ -135,7 +136,7 @@ def cargar():
 
 def _abrir_url(app, url, que):
     try:
-        os.startfile(url)
+        abrir_destino(url)
         app.decir(tr('Abriendo {que} en tu navegador.').format(que=que), True)
     except (OSError, AttributeError):
         app.son("error")

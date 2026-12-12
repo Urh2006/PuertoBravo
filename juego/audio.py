@@ -10,6 +10,7 @@ vuelve a abrir sola donde toque (salidas.py). Y, si se pide, una segunda salida 
 """
 import collections
 import math
+import sys
 import random
 import threading
 import time
@@ -121,6 +122,10 @@ VIGILAR_CADA = 1.5       # segundos entre cada mirada a la salida de sonido
 CORTE = 1.5              # sin que la salida pida sonido en este tiempo, se ha cortado (auriculares desconectados)
 
 
+def _ajustes_salida(sd):
+    return None if sys.platform == "darwin" else sd.WasapiSettings(auto_convert=True)
+
+
 class Mezclador:
     envolvente = False
 
@@ -177,12 +182,12 @@ class Mezclador:
             self._abrir(bloque)
 
     @staticmethod
-    def _wasapi(sd, nombre=""):
-        """El índice WASAPI de esa salida (por su nombre corto de Windows), o el de la de por defecto si no se da nombre."""
+    def _dispositivo(sd, nombre=""):
+        """El índice de Core Audio o WASAPI de esa salida (por su nombre corto de Windows), o el de la de por defecto si no se da nombre."""
         from . import salidas
         try:
             for h in sd.query_hostapis():
-                if "WASAPI" not in h["name"]:
+                if h["name"] not in ("Windows WASAPI", "Core Audio", "WASAPI"):
                     continue
                 if not nombre:
                     return h["default_output_device"] if h["default_output_device"] >= 0 else None
@@ -206,12 +211,12 @@ class Mezclador:
         self._defecto_visto = salidas.por_defecto()
         intentos = []
         try:
-            elegida = self._wasapi(sd, self.salida) if self.salida else None
+            elegida = self._dispositivo(sd, self.salida) if self.salida else None
             if elegida is not None:
-                intentos.append((elegida, sd.WasapiSettings(auto_convert=True), 2048 if self.holgado else 512))
-            defecto = self._wasapi(sd)
+                intentos.append((elegida, _ajustes_salida(sd), 2048 if self.holgado else 512))
+            defecto = self._dispositivo(sd)
             if defecto is not None and defecto != elegida:
-                intentos.append((defecto, sd.WasapiSettings(auto_convert=True), 2048 if self.holgado else 512))
+                intentos.append((defecto, _ajustes_salida(sd), 2048 if self.holgado else 512))
         except Exception:
             pass
         intentos.append((None, None, 4096 if self.holgado else bloque))
@@ -699,12 +704,12 @@ class Mezclador:
         self._cerrar_extra()
         if not self.extra or self.stream is None:
             return
-        d = self._wasapi(sd, self.extra)
+        d = self._dispositivo(sd, self.extra)
         if d is None or d == getattr(self.stream, "device", None):
             return
         try:
             self.stream_extra = sd.OutputStream(samplerate=SR, channels=2, dtype="float32", blocksize=self.stream.blocksize or 512,
-                                                callback=self._cb_extra, latency="high", device=d, extra_settings=sd.WasapiSettings(auto_convert=True))
+                                                callback=self._cb_extra, latency="high", device=d, extra_settings=_ajustes_salida(sd))
             self.stream_extra.start()
             self.nombre_extra = sd.query_devices(d)["name"]
         except Exception as e:

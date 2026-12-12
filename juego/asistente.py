@@ -11,6 +11,7 @@
   van ni tu idioma, ni tus servidores, ni tu nombre en la red, ni nada tuyo que no sea una preferencia.
 """
 from .i18n import tr
+from .rutas import abrir as abrir_destino
 import datetime
 import json
 import os
@@ -606,7 +607,7 @@ def menu_exportar_importar(app):
     def abrir_carpeta():
         try:
             os.makedirs(carpeta(), exist_ok=True)
-            os.startfile(carpeta())
+            abrir_destino(carpeta())
             app.decir(tr("Carpeta abierta en el Explorador de Windows."), True)
         except (OSError, AttributeError):
             app.son("error")

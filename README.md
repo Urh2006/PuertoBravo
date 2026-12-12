@@ -1,5 +1,7 @@
 # Puerto Bravo: Ley del Asfalto
 
+[macOS y VoiceOver](docs/macos.md) · En el clon del juego, ejecuta `./preparar_macos.command` y abre **Puerto Bravo.app**.
+
 **Idioma de este documento:** Español · [English](README_en.md) · [Tiếng Việt](README_vi.md) · [Português do Brasil](README_pt.md) · [Русский](README_ru.txt) · [Polski](README_pl.txt) · [简体中文](README_zh.txt)
 
 **Resumen breve en texto, el que va con el juego:** [Español](LEEME.txt) · [English](README_en.txt) · [Tiếng Việt](README_vi.txt) · [Português do Brasil](README_pt.txt) · [Русский](README_ru.txt) · [Polski](README_pl.txt) · [简体中文](README_zh.txt)

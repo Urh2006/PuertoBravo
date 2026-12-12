@@ -246,3 +246,26 @@ class Robot:
 @pytest.fixture
 def robot(app):
     return Robot(app)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _llavero_aislado():
+    """Ninguna prueba lee ni cambia el llavero personal."""
+    if sys.platform != "darwin":
+        yield
+        return
+    from juego import llavero
+
+    class Almacen:
+        clave = None
+
+        def get_password(self, servicio, cuenta):
+            return self.clave
+
+        def set_password(self, servicio, cuenta, clave):
+            self.clave = clave
+
+    almacen = Almacen()
+    with pytest.MonkeyPatch.context() as parche:
+        parche.setattr(llavero, "_almacen", lambda: almacen)
+        yield

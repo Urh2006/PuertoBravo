@@ -29,7 +29,7 @@ EM_SETSEL, EM_LIMITTEXT = 0x00B1, 0x00C5
 
 
 def disponible():
-    return sys.platform == "win32"
+    return sys.platform in ("win32", "darwin")
 
 
 def _alinear(b):
@@ -73,6 +73,8 @@ def pedir(titulo, inicial="", maximo=120, secreto=False, ventana=None):
     if not disponible():
         return None
     try:
+        if sys.platform == "darwin":
+            return _pedir_mac(titulo, inicial, maximo, secreto)
         user32 = ctypes.WinDLL("user32", use_last_error=True)
         LRESULT = ctypes.c_ssize_t
         DLGPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t)
@@ -123,3 +125,21 @@ def ventana_del_juego():
         return pygame.display.get_wm_info().get("window")
     except (ImportError, AttributeError, RuntimeError):
         return None
+
+
+def _pedir_mac(titulo, inicial, maximo, secreto):
+    """Diálogo modal de AppKit con edición, dictado, pegado y campo de contraseña accesibles."""
+    import AppKit as ak
+    alerta = ak.NSAlert.alloc().init()
+    alerta.setMessageText_(titulo)
+    alerta.addButtonWithTitle_(tr("Aceptar"))
+    alerta.addButtonWithTitle_(tr("Cancelar")).setKeyEquivalent_("\x1b")
+    clase = ak.NSSecureTextField if secreto else ak.NSTextField
+    campo = clase.alloc().initWithFrame_(((0, 0), (400, 26)))
+    campo.setStringValue_(inicial)
+    campo.setAccessibilityLabel_(titulo)
+    alerta.setAccessoryView_(campo)
+    alerta.window().setInitialFirstResponder_(campo)
+    if alerta.runModal() == ak.NSAlertFirstButtonReturn:
+        return str(campo.stringValue())[:maximo]
+    return None

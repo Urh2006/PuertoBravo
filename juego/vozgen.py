@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 import re
+import platform
 import subprocess
 import sys
 import threading
@@ -140,6 +141,9 @@ TIEMPO_CIERRE_PRUEBA = 5
 def capacidades():
     """Qué tiene el procesador de lo que pide el motor: {"AVX2": sí o no, "FMA": ..., "F16C": ...}. None en la que no se sepa."""
     caps = dict.fromkeys(NECESARIAS)
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        # La rueda nativa usa ARM. La prueba de síntesis aislada decide si el motor funciona.
+        return caps
     try:
         import ctypes
         caps["AVX2"] = bool(ctypes.windll.kernel32.IsProcessorFeaturePresent(40))        # PF_AVX2_INSTRUCTIONS_AVAILABLE

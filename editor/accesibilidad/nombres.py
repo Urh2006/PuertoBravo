@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from juego.i18n import tr
 import builtins
+import sys
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -76,6 +77,23 @@ class _AccesibleConNombre(wx.Accessible):
 		return (wx.ACC_NOT_IMPLEMENTED, "")
 
 
+def _etiqueta_mac(control: wx.Window, nombre: str, ayuda: str) -> None:
+	"""VoiceOver enfoca la vista interior de listas y textos con desplazamiento."""
+	import AppKit
+	import objc
+
+	if not control.GetHandle():
+		return
+	vista = objc.objc_object(c_void_p=control.GetHandle())
+	vistas = [vista]
+	if isinstance(vista, AppKit.NSScrollView) and vista.documentView() is not None:
+		vistas.append(vista.documentView())
+	for elemento in vistas:
+		elemento.setAccessibilityLabel_(nombre)
+		if ayuda:
+			elemento.setAccessibilityHelp_(ayuda)
+
+
 def asignar_nombre_accesible(
 	control: wx.Window, nombre: str, descripcion: str = "", ref_persistente: wx.Window | None = None
 ) -> None:
@@ -87,6 +105,9 @@ def asignar_nombre_accesible(
 	sea una envoltura temporal (``selector.GetTextCtrl()``).
 	"""
 	control.SetName(nombre)
+	if sys.platform == "darwin":
+		_etiqueta_mac(control, nombre, descripcion)
+		return
 	accesible = _AccesibleConNombre(control, nombre, descripcion)
 	destino = ref_persistente or control
 	referencias = getattr(destino, "_referencias_accesibles", None)
@@ -124,6 +145,8 @@ def crear_campo(
 	texto_etiqueta = wx.StaticText(padre, label=etiqueta)
 	kwargs.setdefault("name", nombre_limpio(etiqueta))
 	control = fabrica(padre, *args, **kwargs)
+	if sys.platform == "darwin":
+		_etiqueta_mac(control, nombre_limpio(etiqueta), ayuda)
 	if isinstance(control, CONTROLES_COMPUESTOS):
 		# El foco cae en su campo interno, que no toma la etiqueta: sin esto
 		# NVDA no lee nada al tabular (comprobado con MSAA en wxPython 4.3.2).

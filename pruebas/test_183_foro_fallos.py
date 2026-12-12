@@ -63,11 +63,13 @@ def cache_com(monkeypatch):
     from juego import lector
     ruta = os.path.join(tempfile.mkdtemp(), "cache_com")
     monkeypatch.setattr(lector, "ruta_cache_com", lambda: ruta)
+    os.makedirs(ruta)
     lector.preparar_cache_com(ruta)
     yield ruta
     shutil.rmtree(os.path.dirname(ruta), ignore_errors=True)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="COM solo en Windows")
 def test_la_cache_de_com_es_la_del_juego_y_borrarla_no_falla_aunque_no_exista(cache_com):
     from juego import lector
     import win32com
