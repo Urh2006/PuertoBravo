@@ -29,6 +29,33 @@ def test_lector_y_braille_sin_duplicar_una_frase_grabada(monkeypatch):
     assert v.ultimo() == "Diálogo" and v.hablando() is None
 
 
+@pytest.mark.parametrize(("texto", "hablado"), [
+    ("Auto pilot: no. 2 of 8", "Auto pilot: know. 2 of 8"),
+    ("Auto pilot: No", "Auto pilot: know"),
+    ("Auto pilot: yes", "Auto pilot: yes"),
+    ("No. No news: no messages.", "No. No news: no messages."),
+    ("Phone. 12 33 in the morning. 15 euros", "Phone. twelve thirty-three in the morning. 15 euros"),
+    ("Phone. 12:33. 15 euros", "Phone. twelve thirty-three. 15 euros"),
+    ("Phone. 1 04 at night.", "Phone. one oh four at night."),
+    ("Laptop. 10 o'clock in the morning.", "Laptop. ten o'clock in the morning."),
+    ("Code 12 33. 127.0.0.1:1233", "Code 12 33. 127.0.0.1:1233"),
+])
+def test_pronunciacion_inglesa_solo_en_anuncios(monkeypatch, texto, hablado):
+    anuncios, linea = [], []
+    monkeypatch.setattr(voz_macos.i18n, "actual", lambda: "en")
+    monkeypatch.setattr(voz_macos.SalidaMac, "lector", lambda self: True)
+    monkeypatch.setattr(voz_macos, "anunciar", lambda t, i: anuncios.append(t))
+    monkeypatch.setattr(voz_macos, "publicar", linea.append)
+    s = voz_macos.SalidaMac()
+    s.speak(texto)
+    s.braille(texto)
+    assert anuncios == [hablado]
+    assert linea == [texto]
+    monkeypatch.setattr(voz_macos.i18n, "actual", lambda: "es")
+    s.speak(texto)
+    assert anuncios[-1] == texto
+
+
 def test_voz_del_sistema_ajustes_y_vuelta_a_voiceover(monkeypatch):
     import AVFoundation as av
     lector_activo = [False]

@@ -1,6 +1,11 @@
 # Puerto Bravo: Ley del Asfalto
 
-[macOS y VoiceOver](docs/macos.md) · En el clon del juego, ejecuta `./preparar_macos.command` y abre **Puerto Bravo.app**.
+**[Descargar Puerto Bravo para Mac](https://github.com/Urh2006/PuertoBravo/releases/latest)** · [Instalación y VoiceOver](docs/macos.md) · [English](README_en.md)
+
+Versión no oficial para macOS de **Puerto Bravo: Ley del Asfalto**, de Héctor J. Benítez Corredera y colaboradores.
+[Proyecto original y versiones para Windows](https://github.com/hxebolax/PuertoBravo) · [CC BY-NC 4.0](LICENSE).
+Esta adaptación añade VoiceOver, audio de macOS, las aplicaciones de Finder y la carrera con ambas teclas Mayúsculas.
+Los enlaces de Windows y las instrucciones de publicación del texto original se refieren al proyecto de origen.
 
 **Idioma de este documento:** Español · [English](README_en.md) · [Tiếng Việt](README_vi.md) · [Português do Brasil](README_pt.md) · [Русский](README_ru.txt) · [Polski](README_pl.txt) · [简体中文](README_zh.txt)
 

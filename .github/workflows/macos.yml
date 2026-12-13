@@ -1,0 +1,89 @@
+name: Paquetes de Puerto Bravo para macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos-voiceover]
+
+permissions:
+  contents: read
+
+jobs:
+  paquete:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - maquina: macos-15
+            cpu: arm64
+          - maquina: macos-15-intel
+            cpu: x86_64
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      PUERTOBRAVO_IDIOMA: es
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Preparar dependencias y verificar el modelo de voz
+        run: |
+          test "$(uname -m)" = "$CPU"
+          brew install openal-soft
+          python herramientas/modelo_macos.py
+          python -m pip install pytest ruff
+          if [[ "$CPU" == x86_64 ]]; then
+            brew list openssl@3 >/dev/null || brew install openssl@3
+            export OPENSSL_DIR="$(brew --prefix openssl@3)" OPENSSL_STATIC=1
+            mkdir "$RUNNER_TEMP/ruedas"
+            python -m pip wheel --no-deps -w "$RUNNER_TEMP/ruedas" "$(grep '^cryptography==' requirements-macos.txt)"
+            echo "PIP_FIND_LINKS=$RUNNER_TEMP/ruedas" >> "$GITHUB_ENV"
+          fi
+      - name: Construir desde el repositorio limpio
+        run: |
+          python herramientas/aplicacion_macos.py "$RUNNER_TEMP/Puerto Bravo.app"
+          echo "APP=$RUNNER_TEMP/Puerto Bravo.app" >> "$GITHUB_ENV"
+      - name: Verificar la aplicación y las pruebas de regresión
+        run: |
+          python -m ruff check --no-cache --select E9,F63,F7,F82 .
+          export PYTHONPATH="$APP/Contents/Resources/python/lib/python3.14/site-packages"
+          python -m pytest -q --tb=short pruebas/test_{macos,arquitectura,importaciones,orden_de_partida,formato,170,resto2,185_ayuda_teclas}.py
+          unset PYTHONPATH
+          python herramientas/verificar_macos.py "$APP"
+      - name: Comprimir y comprobar el ZIP
+        run: |
+          cd "$RUNNER_TEMP"
+          nombre="PuertoBravo-macOS-$CPU.zip"
+          ditto -c -k --norsrc --keepParent "Puerto Bravo.app" "$nombre"
+          unzip -tq "$nombre"
+          shasum -a 256 "$nombre" > "$nombre.sha256"
+          cat "$nombre.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/PuertoBravo-macOS-*.zip*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+  borrador:
+    needs: paquete
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macOS-*
+          merge-multiple: true
+      - name: Preparar borrador para revisión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c *.sha256
+          gh release create "macos-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" *.zip *.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Puerto Bravo · macOS · ${GITHUB_SHA:0:8}" --notes "Pendiente de revisión."

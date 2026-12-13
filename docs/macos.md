@@ -4,6 +4,28 @@ Adaptación para macOS y VoiceOver de [Puerto Bravo: Ley del Asfalto](https://gi
 El juego, sus datos y las traducciones son los del proyecto original. Se mantienen los créditos de [LICENSE](../LICENSE)
 y [LICENCIAS.md](../LICENCIAS.md) y el uso no comercial. Se conserva la [licencia del modelo de Gradium](../data/phonon/LICENCIA.txt).
 
+## Descargar la aplicación
+
+[Descargas de Mac](https://github.com/Urh2006/PuertoBravo/releases/latest). Elige arm64 para un Mac con chip de Apple
+o x86_64 para Intel. Descomprime el ZIP y mueve Puerto Bravo.app a una carpeta donde puedas escribir, por ejemplo
+Aplicaciones de tu usuario. La distribución es comunitaria, sin firma Developer ID ni notarización de Apple.
+Si macOS bloquea la apertura, comprueba el origen y la suma SHA-256 antes de decidir si confías en la aplicación.
+Para actualizar, conserva la aplicación anterior hasta transferir y comprobar tus partidas y ajustes como se indica abajo.
+Las versiones de este repositorio se instalan de forma manual. No instales la actualización de Windows sobre la de Mac.
+
+## English
+
+[Download the Mac release](https://github.com/Urh2006/PuertoBravo/releases/latest). Choose arm64 for Apple Silicon
+or x86_64 for Intel. Unzip and move Puerto Bravo.app to a writable folder such as your user Applications folder.
+This community build has no Developer ID signature or Apple notarization. Verify its source and SHA-256 before opening.
+Turn off VoiceOver arrow-key Quick Nav. Use Enter to choose, Escape to go back and F1 for help. In text fields F2 opens a
+native editor. Press Command Q to quit. Hold either Shift with arrows to run. The optional single tap toggles running.
+
+To update, quit the game, keep the old app and use Finder’s Show Package Contents. Copy your partidas and config folders
+from Contents/Resources/PuertoBravo/data in the old app to the same location in the new one. Keep your personal mods,
+music and components too. Test the save before removing the old app. The editor and server are in Contents/Helpers.
+Use Mac releases for updates. The Windows ZIP is for Windows only.
+
 ## Instalación desde el código
 
 En el clon existente, con Homebrew instalado, ejecuta `./preparar_macos.command`. Instala Python 3.14 y OpenAL Soft si

@@ -1,6 +1,11 @@
 # Puerto Bravo: Ley del Asfalto
 
-[macOS and VoiceOver](docs/macos.md) · Run `./preparar_macos.command` in the game checkout with Homebrew installed, then open **Puerto Bravo.app**.
+**[Download Puerto Bravo for Mac](https://github.com/Urh2006/PuertoBravo/releases/latest)** · [Installation and VoiceOver](docs/macos.md#english) · [Español](README.md)
+
+Unofficial macOS adaptation of **Puerto Bravo: Ley del Asfalto** by Héctor J. Benítez Corredera and contributors.
+[Original project and Windows releases](https://github.com/hxebolax/PuertoBravo) · [CC BY-NC 4.0](LICENSE).
+This fork adds VoiceOver, macOS audio, Finder apps and running with either Shift key.
+The Windows links and publishing instructions below refer to the original project.
 
 **Language of this document:** [Español](README.md) · English · [Tiếng Việt](README_vi.md) · [Português do Brasil](README_pt.md) · [Русский](README_ru.txt) · [Polski](README_pl.txt) · [简体中文](README_zh.txt)
 

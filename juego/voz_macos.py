@@ -1,5 +1,33 @@
 """Anuncios de VoiceOver y voz del sistema para el juego y las herramientas wx."""
+import re
+
 from . import i18n, registro
+
+
+# Solo las opciones negativas y la hora del teléfono y del portátil. El texto y el braille no cambian.
+_NEGATIVA = re.compile(r"(:[ \t]+)no(?=$|[.,;!?](?:\s|$))", re.IGNORECASE)
+_RELOJ = re.compile(r"(\b(?:Phone|Laptop)\. )([01]?\d|2[0-3])(?:[ :]([0-5][0-9])\b|(?= o'clock\b))")
+
+
+def _hora_inglesa(m):
+    from Foundation import NSLocale, NSNumberFormatter, NSNumberFormatterSpellOutStyle
+    formato = NSNumberFormatter.alloc().init()
+    formato.setLocale_(NSLocale.localeWithLocaleIdentifier_("en_US"))
+    formato.setNumberStyle_(NSNumberFormatterSpellOutStyle)
+    texto = m[1] + str(formato.stringFromNumber_(int(m[2])))
+    if m[3] is None:
+        return texto
+    minuto = int(m[3])
+    if minuto == 0:
+        return texto + " o'clock"
+    return texto + (" oh " if minuto < 10 else " ") + str(formato.stringFromNumber_(minuto))
+
+
+def _anuncio(texto):
+    if i18n.actual() != "en":
+        return texto
+    # El homófono evita que VoiceOver expanda «no.» como una abreviatura delante de la posición del menú.
+    return _RELOJ.sub(_hora_inglesa, _NEGATIVA.sub(r"\1know", texto))
 
 
 def en_principal(accion):
@@ -93,7 +121,7 @@ class SalidaMac:
         if self.lector():
             try:
                 self._parar()
-                anunciar(texto, interrumpir)
+                anunciar(_anuncio(texto), interrumpir)
                 self.ultimo_lector = True
                 return
             except Exception:
