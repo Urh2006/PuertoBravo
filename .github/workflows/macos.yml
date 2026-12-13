@@ -35,7 +35,7 @@ jobs:
       - name: Preparar dependencias y verificar el modelo de voz
         run: |
           test "$(uname -m)" = "$CPU"
-          brew install openal-soft
+          if [[ "$CPU" == arm64 ]]; then brew install openal-soft; fi
           python herramientas/modelo_macos.py
           python -m pip install pytest ruff
           if [[ "$CPU" == x86_64 ]]; then
@@ -45,6 +45,21 @@ jobs:
             python -m pip wheel --no-deps -w "$RUNNER_TEMP/ruedas" "$(grep '^cryptography==' requirements-macos.txt)"
             echo "PIP_FIND_LINKS=$RUNNER_TEMP/ruedas" >> "$GITHUB_ENV"
           fi
+      - name: Compilar OpenAL Soft para Intel con Xcode 26
+        if: matrix.cpu == 'x86_64'
+        run: |
+          cd "$RUNNER_TEMP"
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)/Contents/Developer"
+          xcrun clang++ --version
+          curl --retry 3 -fLsS https://openal-soft.org/openal-releases/openal-soft-1.25.2.tar.bz2 -o openal.tar.bz2
+          echo "1dbaac44e7579d5bc8847ca8db4b2e8b9fd3961041f35ee20def4958301e1089  openal.tar.bz2" | shasum -a 256 -c -
+          mkdir fuente
+          tar -xf openal.tar.bz2 --strip-components=1 -C fuente
+          cmake -S fuente -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/openal" -DALSOFT_EXAMPLES=OFF -DALSOFT_UTILS=OFF -DALSOFT_BACKEND_PORTAUDIO=OFF -DALSOFT_BACKEND_PULSEAUDIO=OFF -DALSOFT_REQUIRE_COREAUDIO=ON
+          cmake --build build --parallel 3
+          cmake --install build
+          cp fuente/COPYING fuente/LICENSE-pffft openal/
+          echo "OPENAL_MACOS=$RUNNER_TEMP/openal" >> "$GITHUB_ENV"
       - name: Construir desde el repositorio limpio
         run: |
           python herramientas/aplicacion_macos.py "$RUNNER_TEMP/Puerto Bravo.app"

@@ -1,5 +1,6 @@
 """Empaqueta el juego y las herramientas para Finder sin depender del clon ni del Python de Homebrew."""
 import hashlib
+import os
 from pathlib import Path
 import platform
 import plistlib
@@ -32,7 +33,7 @@ def entorno(recursos):
     paquetes = python / "lib/python3.14/site-packages"
     subprocess.run([sys.executable, "-m", "pip", "install", "--no-cache-dir", "--disable-pip-version-check", "--no-compile",
                     "--only-binary=:all:", "--target", str(paquetes), "-r", str(RAIZ / "requirements-macos.txt")], check=True)
-    openal = Path(subprocess.check_output(["brew", "--prefix", "openal-soft"], text=True).strip())
+    openal = Path(os.environ.get("OPENAL_MACOS") or subprocess.check_output(["brew", "--prefix", "openal-soft"], text=True).strip())
     for nombre in ("COPYING", "LICENSE-pffft"):
         shutil.copy2(openal / nombre, recursos / ("OpenAL-" + nombre))
     shutil.copy2(openal / "lib/libopenal.dylib", recursos / "libopenal.dylib")
