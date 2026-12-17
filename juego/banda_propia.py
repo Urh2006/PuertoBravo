@@ -38,7 +38,7 @@ AJ = Ajustes("banda_propia", {
     "ascenso_lealtad": 10, "degradar_lealtad": 25, "pide_ascenso_dias": 7, "pide_ascenso_resta": 3,
     # las tareas
     "proteccion_min": 40, "proteccion_max": 120, "proteccion_detencion": 5, "proteccion_baja_dias": 3, "proteccion_barrio": 1,
-    "vigilar_frustra": 30, "vigilar_barrio": 1, "defensa_por_defensor": 6, "defender_repele": 25, "defender_herido": 15, "defender_muere": 4,
+    "vigilar_frustra": 30, "vigilar_barrio": 1, "defensa_por_defensor": 6, "defender_repele": 25, "defender_ultima_pct": 150, "defender_herido": 15, "defender_muere": 4,
     "herido_dias": 3, "peso_hasta": 10, "peso_resto_pct": 35, "policia_por_diez": 4, "policia_baja_dias": 4,
     # los candidatos
     "candidato_prob": 6, "candidato_fama": 0.3, "candidato_max": 3, "candidato_dias": 3, "candidato_pct": 50,
@@ -82,7 +82,7 @@ AJ = Ajustes("banda_propia", {
                                 tr("{n} ha caído en una redada de la policía. Unos días fuera, como poco.")],
     "frases_sede": [tr("Ya tenéis {sede}. Caben más de los tuyos, y se nota en la calle."), tr("{sede} es vuestra desde hoy. Ahí cabe más gente.")],
 }, cero=("cupo_base", "fama_plazas_max", "descontrol_resta", "pide_ascenso_resta", "proteccion_detencion", "proteccion_barrio", "vigilar_frustra",
-         "vigilar_barrio", "defender_repele", "defender_herido", "defender_muere", "policia_por_diez", "candidato_prob", "candidato_fama", "candidato_pct",
+         "vigilar_barrio", "defender_repele", "defender_ultima_pct", "defender_herido", "defender_muere", "policia_por_diez", "candidato_prob", "candidato_fama", "candidato_pct",
          "devolucion_pct", "refundar_dias", "calma_dias", "represalia_prob", "rep_devolver", "fin_rep", "merito_tarea", "merito_golpe", "merito_defensa",
          "ascenso_lealtad", "degradar_lealtad", "por_barrio", "defensa_por_defensor", "peso_resto_pct"))
 
@@ -368,6 +368,8 @@ class BandaPropia:
             return self.sis.banda_negocios.tarea_txt(bid)           # lleva un negocio tuyo en su turno (banda_negocios.py, issue 140)
         if que == "prestamo":
             return self.pres_tarea_txt(bid)                      # de viaje con un vehículo tuyo (prestamo_vehiculos.py, 1.8.3)
+        if que == "encargo":
+            return self.sis.banda_encargos.tarea_txt(bid)        # fuera, de encargo (banda_encargos.py)
         return self.sis.banda_tareas.tarea_txt(que, bid)            # las tareas nuevas (banda_tareas.py, issue 139)
 
     def bp_en_barrio(self, que, bid):
@@ -380,9 +382,10 @@ class BandaPropia:
     def bp_rinde(self, f):
         return 1.0 + rango_de(f)["rinde_pct"] / 100.0 + min(5, int(f.get("exp", 0))) * 0.03
 
-    def bp_repele(self, bid, banda, azar=random):
+    def bp_repele(self, bid, banda, azar=random, bonus=1.0):
         """Un ataque de otra banda a un barrio tuyo (sistemas.sucesos_territorio): quien lo vigila puede frustrarlo, y quien
-        lo defiende puede echarlos. Devuelve la frase si no llega a nada, o vacío."""
+        lo defiende puede echarlos. Devuelve la frase si no llega a nada, o vacío. Con bonus, la defensa aguanta más: es la
+        última resistencia cuando el plazo vence y el jugador no ha ido (sistemas.sucesos_territorio)."""
         if not self.bp_activa():
             return ""
         barrio = _barrio_nombre(self, bid)
@@ -392,7 +395,7 @@ class BandaPropia:
             self.bp_merito(f, AJ.entero("merito_defensa"))
             return AJ.frase("frases_vigilar_frustra", n=f["n"], banda=banda, barrio=barrio)
         defs = self.bp_en_barrio("defender", bid)
-        if defs and azar.random() * 100 < min(92, AJ("defender_repele") * peso(len(defs))):
+        if defs and azar.random() * 100 < min(92, AJ("defender_repele") * peso(len(defs)) * bonus):
             f = azar.choice(defs)
             texto = AJ.frase("frases_defender_repele", n=f["n"], banda=banda, barrio=barrio)
             for x in defs:
@@ -421,6 +424,10 @@ class BandaPropia:
                 f["tarea"] = ""                                  # ese barrio ya no es tuyo: se queda sin tarea
                 avisos.append(tr('{n} se queda sin tarea: {barrio} ya no es vuestro.').format(n=f["n"], barrio=_barrio_nombre(self, bid)))
                 continue
+            if que == "proteccion" and self.prot_factor(bid) <= 0:
+                f["tarea"] = "vigilar:" + bid                    # allí ya no se cobra: lo vigila (proteccion_vecinos.py)
+                que = "vigilar"
+                avisos.append(tr('{n} deja de cobrar en {barrio}, que ya no paga protección: ahora lo vigila.').format(n=f["n"], barrio=_barrio_nombre(self, bid)))
             if que == "proteccion":
                 if random.random() * 100 < AJ("proteccion_detencion"):
                     f["baja"] = self.dia + AJ.entero("proteccion_baja_dias")
@@ -457,6 +464,14 @@ class BandaPropia:
         from .capo import AJ as CAPO
         return CAPO(k)
 
+    def bp_descontrol_resta(self):
+        """Lo que pierde al día un miembro sin mando. La paga alta retiene uno de esos puntos: si no, el +2 diario
+        de la paga alta quedaba anulado por el -2 del descontrol y cobrar más no servía de nada."""
+        resta = AJ.entero("descontrol_resta")
+        if getattr(self.j, "banda_paga", "normal") == "alta":
+            resta = max(0, resta - 1)
+        return resta
+
     def _bp_mando(self, avisos):
         """Quien no tiene a nadie que se ocupe de él se enfría; quien está bajo un mando, se calienta algo. Y quien ya
         merece ascender y no asciende, se queja."""
@@ -469,9 +484,10 @@ class BandaPropia:
         tropa = sorted([f for f in fichas if not rango_de(f)["a_cargo"]], key=lambda f: (-rango_de(f)["nivel"], -int(f.get("lealtad", 0))))
         sueltos = tropa[max(0, cubiertos - len(mandos)):] if len(tropa) + len(mandos) > cubiertos else []
         grupo = sum(rango_de(f)["lealtad_grupo"] for f in mandos)
-        if sueltos and AJ("descontrol_resta"):
+        resta = self.bp_descontrol_resta()
+        if sueltos and resta:
             for f in sueltos:
-                f["lealtad"] = max(0, int(f["lealtad"]) - AJ.entero("descontrol_resta"))
+                f["lealtad"] = max(0, int(f["lealtad"]) - resta)
             avisos.append(AJ.frase("frases_descontrol", cuantos=len(sueltos)))
         if grupo:
             for f in tropa:
@@ -514,8 +530,7 @@ class BandaPropia:
         from . import gente as G
         g = random.choice("hm")
         usados = {f.get("n") for f in self.banda_fichas()} | {c["n"] for c in bp["candidatos"]}
-        libres = [x for x in G.nombres(g) if x not in usados] or list(G.nombres(g))
-        c = {"n": random.choice(libres), "g": g, "nervios": random.randint(30, 85), "lealtad": random.randint(45, 75),
+        c = {"n": G.con_apellido(random.choice(G.nombres(g)), usados=usados), "g": g, "nervios": random.randint(30, 85), "lealtad": random.randint(45, 75),
              "hasta": self.dia + AJ.entero("candidato_dias")}
         bp["candidatos"].append(c)
         self.son("banda_candidato", cat="interfaz", vol=0.6)

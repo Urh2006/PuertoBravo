@@ -658,7 +658,7 @@ class Persecucion:
                 return
             self._pol_perro_paso(d, dt)
             return
-        if not self.cfg["perros_policia"] or j.estrellas < AJ("perro_nivel") or j.veh or not self._pol_ciudad("perros") or self.nadando:
+        if not self.cfg["perros_policia"] or j.estrellas < AJ("perro_nivel") or j.veh or not self._pol_ciudad("perros") or self.nadando or self.rendido:
             return
         if not self._pol_toca("perro", "perro_llega_min", "perro_llega_max"):
             return
@@ -905,7 +905,7 @@ class Persecucion:
             self.son("choque_leve", xy=(v.x, v.y))
             self.danar_vehiculo(j.veh, 6)
             v.vel *= 0.5
-        if d > AJ("lancha_alcance"):
+        if d > AJ("lancha_alcance") or self.rendido:            # con las manos arriba, no disparan
             return
         v.t_disparo -= dt
         if v.t_disparo > 0:
@@ -943,7 +943,7 @@ class Persecucion:
             return False
         self.pol_t_radio = self.t
         self.son("emisora", cat="interfaz", vol=0.75)
-        self.decir(tr("Radio: ") + texto)
+        self.decir(tr("Radio: ") + texto, canal="policia")
         return True
 
     def pol_radio(self, clave, prioridad=False, **huecos):
@@ -961,7 +961,7 @@ class Persecucion:
             return False
         self.pol_t_radio = self.t
         self.son("emisora", cat="interfaz", vol=0.75)
-        self.decir(tr("Radio: ") + texto)
+        self.decir(tr("Radio: ") + texto, canal="policia")
         return True
 
     def color_vehiculo(self, v):

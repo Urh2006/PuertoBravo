@@ -91,7 +91,8 @@ def estado(p):
 def juegos_en(p, l):
     """Los juegos de los datos que hay en ese lugar: por su tipo, por su identificador o por su campo «ocio»."""
     propios = l.get("ocio") or []
-    return [g for g in lista(p, "juegos_ocio") if l.tipo in (g.get("tipos") or []) or l.id in (g.get("lugares") or []) or g["id"] in propios]
+    return [g for g in lista(p, "juegos_ocio") if (l.tipo in (g.get("tipos") or []) or l.id in (g.get("lugares") or []) or g["id"] in propios)
+            and not (g["id"] == "caballos" and l.tipo == "casino" and not p.cfg["casino_caballos"])]       # la sala de apuestas del casino, con su opción
 
 
 def caracter_txt(r):
@@ -351,7 +352,7 @@ def _titulo_juego(p, l, g):
     if g["id"] == "caza":
         return tr("Salir de caza")
     if g["id"] == "caballos":
-        return tr("Apostar a los caballos")
+        return tr("Apostar a las carreras de caballos")
     return tr("Jugar al {v}").format(v=g["nombre"].lower()) if g["id"] in ("billar", "golf", "tenis", "poquer") else tr("Jugar a los {v}").format(v=g["nombre"].lower()) \
         if g["id"] in ("dardos", "bolos", "pulsos") else g["nombre"]
 
@@ -376,16 +377,21 @@ def _entrar(p, l, g, intro=None):
     return f
 
 
-def menu_lugar(p, l):
+def menu_lugar(p, l, mas=False):
     """Un lugar que no tiene menú propio pero sí juegos (la bolera, el club deportivo, el hipódromo, el coto o el campo de
-    golf): su descripción y lo que se hace allí. Devuelve False si allí no hay nada."""
+    golf): su descripción y lo que se hace allí. Devuelve False si allí no hay nada. Con mas, el sitio tiene además otras
+    cosas (las clases de equitación del hipódromo, montar a caballo en el coto: oficios_jugados.extras, que menus_lugar
+    pone después en el menú)."""
     ops = opciones(p, l)
     if not ops:
         return False
     juegos = juegos_en(p, l)
-    if len(ops) == 1 and len(juegos) == 1 and juegos[0]["id"] in ("caza", "caballos", "pruebas"):     # un sitio para una sola cosa: su menú, directamente
-        _entrar(p, l, juegos[0], intro=l.desc)()
-        return True
+    if len(ops) == 1 and len(juegos) == 1 and juegos[0]["id"] in ("caza", "caballos", "pruebas"):     # un sitio para una sola cosa
+        if not mas:
+            _entrar(p, l, juegos[0], intro=l.desc)()             # su menú, directamente
+            return True
+        p.app.abrir(Menu(p.app, lambda: tr("{nombre}. Tienes {v}").format(nombre=l.nombre, v=euros(p.j.dinero)), ops, intro=l.desc or None))
+        return True                                              # y si hay más, lo suyo lo primero: Intro lleva a las apuestas o a la caza
     if l.desc:
         ops.insert(0, Opcion(l.desc, ayuda=tr("Cómo es este sitio. Intro lo vuelve a leer.")))
     p.app.abrir(Menu(p.app, lambda: tr("{nombre}. Tienes {v}").format(nombre=l.nombre, v=euros(p.j.dinero)), ops))
@@ -667,6 +673,7 @@ def cuota_txt(c):
 def menu_caballos(p, l, g, intro=None):
     app = p.app
     hipodromo = bool(l.get("directo"))                           # en el hipódromo se ven en directo; en una casa de apuestas, por la radio
+    pantallas = l.tipo == "casino"                               # y en el casino, en las pantallas de su sala de apuestas
     apuestas = [int(x) for x in (g.get("apuestas") or [20])]
     hechas = estado(p).setdefault("carreras_vistas", [])
 
@@ -690,7 +697,7 @@ def menu_caballos(p, l, g, intro=None):
                     del hechas[:-30]
                 from . import ocio_juegos as oj
                 app.abrir(oj.CarreraCaballos(app, p, {"juego": "caballos", "carrera": c, "caballo": cab["id"], "tipo": sel["tipo"], "apuesta": a,
-                                                      "directo": bool(hipodromo), "lugar": l.id, "rival": {"tipo": "solo"}}))
+                                                      "directo": bool(hipodromo), "pantallas": pantallas, "lugar": l.id, "rival": {"tipo": "solo"}}))
 
             def ops2():
                 def caballo_txt():
@@ -705,7 +712,7 @@ def menu_caballos(p, l, g, intro=None):
                                ayuda=tr("A ganador cobras si llega primero. A colocado cobras si llega primero o segundo, pero se paga menos.")),
                         Opcion(lambda: tr("Cantidad: {v}").format(v=euros(apuestas[sel["apuesta"]])), None,
                                ajuste=lambda d: sel.update(apuesta=(sel["apuesta"] + d) % len(apuestas)), ayuda=tr("Con izquierda y derecha.")),
-                        Opcion(lambda: tr("Apostar {v} y {w}").format(v=euros(apuestas[sel["apuesta"]]), w=tr("verla en directo") if hipodromo else tr("oírla por la radio")), apostar,
+                        Opcion(lambda: tr("Apostar {v} y {w}").format(v=euros(apuestas[sel["apuesta"]]), w=tr("verla en directo") if hipodromo else tr("verla en las pantallas") if pantallas else tr("oírla por la radio")), apostar,
                                ayuda=tr("La carrera sale enseguida. Si ganas, te pagan la apuesta por la cuota. Si dejas de oírla con Escape, te dicen al momento cómo ha acabado.")),
                         Opcion(tr("Volver"), lambda: app.cerrar(mc))]
             mc = Menu(app, tr("Carrera {n}, a las {h}").format(n=c["n"], h=_hora(c["hora"])), ops2)

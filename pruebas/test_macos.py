@@ -137,7 +137,7 @@ def test_aplicacion_independiente(tmp_path, monkeypatch):
 def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch, tmp_path):
     from juego import actualizar_macos as mac
     llamadas = []
-    estado = {"branch": "main", "status": "", "rev-parse": "a" * 40}
+    estado = {"branch": "macos-voiceover", "status": "", "rev-parse": "a" * 40}
 
     def git(*args):
         llamadas.append(args)
@@ -155,7 +155,7 @@ def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch, tmp_
     estado["branch"] = "desarrollo"
     with pytest.raises(ValueError):
         mac.preparar("b" * 40)
-    estado["branch"] = "main"
+    estado["branch"] = "macos-voiceover"
     preparada = mac.preparar("b" * 40)
     assert ("merge-base", "--is-ancestor", *preparada) in llamadas
     estado["status"] = " M main.py"
@@ -164,3 +164,28 @@ def test_actualizacion_solo_con_revision_firmada_y_sin_cambios(monkeypatch, tmp_
     estado["status"] = ""
     assert mac.instalar(*preparada)
     assert llamadas[-1] == ("merge", "--ff-only", "--no-overwrite-ignore", "b" * 40)
+
+
+@pytest.mark.parametrize("cpu", ["arm64", "x86_64"])
+def test_edicion_mac(monkeypatch, cpu):
+    import io
+    import json
+    from juego import actualizar_macos as mac
+    monkeypatch.setattr(mac.platform, "machine", lambda: cpu)
+    archivo = f"PuertoBravo-macOS-{cpu}.zip"
+    paquete = dict(name=archivo, state="uploaded", size=100, digest="sha256:" + "a" * 64)
+    edicion = dict(tag_name="macOS-v2.0.0", draft=False, prerelease=False, assets=[paquete])
+
+    def abrir(url):
+        assert url == "https://api.github.com/repos/Urh2006/PuertoBravo/releases/latest"
+        return io.BytesIO(json.dumps(edicion).encode())
+
+    info = mac.comprobar(abrir, "1.0")
+    assert info.urls == ["https://github.com/Urh2006/PuertoBravo/releases/download/macOS-v2.0.0/" + archivo]
+    assert mac.comprobar(abrir, "2.0.0") is None
+    edicion["prerelease"] = True
+    assert mac.comprobar(abrir, "1.0") is None
+    edicion["prerelease"] = False
+    paquete["name"] = "PuertoBravo.exe"
+    with pytest.raises(mac.A.ErrorRed):
+        mac.comprobar(abrir, "1.0")

@@ -370,6 +370,10 @@ def _lleva_manifiesto(zruta, cid, propio):
 
 
 def main(args):
+    raros = [a for a in args if a not in ("prueba", "github", "lista", "de-serie")]
+    if raros:                                    # «--help» o una orden mal escrita no publica nada: dice cómo se usa
+        print(__doc__)
+        return 0 if all(a in ("-h", "--help", "ayuda") for a in raros) else 2
     if not os.path.isdir(DIST):
         raise SystemExit("No hay compilación en dist\\PuertoBravo. Compila primero.")
     estado = json.load(open(ESTADO, encoding="utf-8")) if os.path.exists(ESTADO) else {}
@@ -445,13 +449,24 @@ def main(args):
                       "requiere_juego": requiere(cid), "borra": sorted({destino_de(a) for a in set(viejos) - set(arch)}), "novedades": historial, **presentacion})
         estado[cid] = {"version": version, "huella": hu, "archivos": arch, "novedades": historial}
     semilla = P.leer_privada()
+    # El juego no lee un manifiesto de más de A.MAX_MANIFIESTO bytes (256 KB): va compacto y, si aun así no cabe con margen,
+    # se recorta el historial de novedades de cada componente (las más antiguas primero). El estado guarda el historial entero.
+    def _bytes(lst):
+        return len(json.dumps({"formato": 1, "componentes": lst}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 512
+    tope = int(A.MAX_MANIFIESTO * 0.8)
+    cuantas = C.MAX_NOVEDADES
+    while _bytes(lista) > tope and cuantas > 1:
+        cuantas -= 1
+        lista = [dict(x, novedades=list(x.get("novedades") or [])[:cuantas]) for x in lista]
+    if _bytes(lista) > A.MAX_MANIFIESTO:
+        raise SystemExit("El manifiesto de componentes no cabe en el tamaño que lee el juego ni con una sola novedad por componente.")
     manifiesto = P.firmar({"formato": 1, "componentes": lista}, semilla)
     A.verificar_firma(dict(manifiesto))
     ruta_m = os.path.join(carpeta, C.ARCHIVO)
-    with open(ruta_m, "w", encoding="utf-8") as f:
-        json.dump(manifiesto, f, ensure_ascii=False, indent=1)
-    with open(os.path.join(SALIDA, C.ARCHIVO), "w", encoding="utf-8") as f:
-        json.dump(manifiesto, f, ensure_ascii=False, indent=1)
+    for ruta in (ruta_m, os.path.join(SALIDA, C.ARCHIVO)):
+        with open(ruta, "w", encoding="utf-8") as f:
+            json.dump(manifiesto, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Manifiesto: {os.path.getsize(ruta_m)} bytes (el juego lee hasta {A.MAX_MANIFIESTO}); novedades por componente: {cuantas}.")
     if not prueba:
         with open(ESTADO, "w", encoding="utf-8") as f:
             json.dump(estado, f, ensure_ascii=False, indent=1)

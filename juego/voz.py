@@ -16,11 +16,148 @@ REPASO_PAUSA = 20.0
 _INSTRUCCION = re.compile(tr(r"^(Pulsa |Usa las flechas|Abre el móvil|Con la tecla|Intro para|Escape para|Flechas |F1 |Cámbialo|Elige |Para |Puedes |Recuerda)"), re.I)
 
 
-def resumir(texto):
-    """El mismo mensaje sin las frases de instrucciones. Si todo eran instrucciones, se deja como estaba."""
+# Los canales que pueden hablar con una voz de Windows aparte, en paralelo al lector de pantalla: la radio de la policía
+# (la del escáner y la emisora de servicio) y el GPS (indicaciones, cruces, llegada y piloto). Cada uno con su opción
+# voz_canal_<nombre> («lector» o «windows») y su velocidad y volumen (voz_canal_<nombre>_velocidad, _volumen).
+CANALES = ("policia", "gps")
+# Cuántos segundos vale un aviso que espera turno en su canal, y si lo nuevo deja sin valor lo que espera (el GPS solo
+# necesita su última indicación; la radio de la policía dice cosas distintas y no se pierde ninguna mientras valga).
+CANAL_CADUCA = {"policia": 30.0, "gps": 8.0}
+CANAL_SOLO_ULTIMO = {"policia": False, "gps": True}
+CANAL_COLA = 6                   # avisos esperando como mucho en un canal: si llegan más, se va el más antiguo
+
+
+def _sapi_nueva():
+    from accessible_output2.outputs.sapi5 import SAPI5
+    return SAPI5()
+
+
+_AVISADOS = set()
+
+
+def _anotar(clave, texto):
+    """Apunta en el registro un fallo de la voz solo la primera vez: estas comprobaciones se hacen en cada fotograma."""
+    if clave not in _AVISADOS:
+        _AVISADOS.add(clave)
+        registro.excepcion("voz", texto)
+
+
+def _sapi_hablando(salida):
+    """¿Está hablando esa voz de Windows? None si no se puede saber."""
+    try:
+        return int(salida.object.Status.RunningState) == 2         # 1, ha acabado; 2, está hablando (SAPI)
+    except Exception:
+        _anotar("estado", "No se puede saber si la voz de Windows de un canal está hablando")
+        return None
+
+
+class CanalVoz:
+    """Un canal con su propia voz de Windows, aparte del lector de pantalla: habla a la vez que él, sin cortarle ni que
+    él le corte. Tiene su cola: un aviso espera a que acabe el anterior del canal, salvo que se pida interrumpir, y se
+    tira el que ya no vale (ha esperado más de lo que vale, o, en el GPS, ha llegado una indicación más nueva)."""
+
+    def __init__(self, nombre, crear=None):
+        self.nombre = nombre
+        self.caduca = CANAL_CADUCA.get(nombre, 15.0)
+        self.solo_ultimo = CANAL_SOLO_ULTIMO.get(nombre, False)
+        self.cola = deque()
+        self.salida = None
+        self.ajustes = None
+        self._crear = crear or _sapi_nueva
+        self._fallo = False
+
+    def abrir(self):
+        """La voz de Windows del canal, abierta la primera vez que hace falta. None si no se puede abrir."""
+        if self.salida is None and not self._fallo:
+            try:
+                self.salida = self._crear()
+            except Exception:
+                registro.excepcion("voz", "No se pudo abrir la voz de Windows del canal %s; va por el lector" % self.nombre)
+                self._fallo = True
+                return None
+            if self.ajustes is not None:
+                a, self.ajustes = self.ajustes, None
+                self.ajustar(*a)
+        return self.salida
+
+    def ajustar(self, velocidad, tono, volumen):
+        if (velocidad, tono, volumen) == self.ajustes:
+            return
+        self.ajustes = (velocidad, tono, volumen)
+        s = self.salida
+        if s is None:
+            return
+        for poner, valor, minimo, maximo in ((getattr(s, "set_rate", None), velocidad, -10, 10), (getattr(s, "set_pitch", None), tono, -10, 10),
+                                             (getattr(s, "set_volume", None), volumen, 0, 100)):
+            try:
+                if poner is not None:
+                    poner(max(minimo, min(maximo, int(valor))))
+            except Exception:
+                _anotar("ajuste", "La voz de Windows de un canal no acepta su velocidad, tono o volumen")
+
+    def poner(self, texto, interrumpir=False, ahora=None):
+        """Un aviso al canal. Devuelve False si la voz del canal no se puede abrir (entonces lo dice el lector)."""
+        if self.abrir() is None:
+            return False
+        ahora = time.monotonic() if ahora is None else ahora
+        if interrumpir:
+            self.cola.clear()
+            return self._hablar(texto, True)
+        if self.solo_ultimo:
+            self.cola.clear()                                    # lo que esperaba ya no vale: va lo nuevo
+        self.cola.append((texto, ahora))
+        while len(self.cola) > CANAL_COLA:
+            self.cola.popleft()
+        self.avanzar(ahora)
+        return True
+
+    def avanzar(self, ahora=None):
+        """Si el canal está callado, dice el siguiente aviso que aún vale. Se llama en cada fotograma (Voz.paso)."""
+        if not self.cola or self.salida is None or _sapi_hablando(self.salida):
+            return
+        ahora = time.monotonic() if ahora is None else ahora
+        while self.cola:
+            texto, t = self.cola.popleft()
+            if ahora - t <= self.caduca:
+                self._hablar(texto, False)
+                return
+
+    def _hablar(self, texto, interrumpir):
+        try:
+            self.salida.speak(texto, interrupt=interrumpir)
+            return True
+        except Exception:
+            registro.excepcion("voz", "La voz de Windows del canal %s falló al hablar" % self.nombre)
+            return True
+
+    def callar(self):
+        self.cola.clear()
+        if self.salida is not None:
+            try:
+                self.salida.silence()
+            except Exception:
+                _anotar("callar_" + self.nombre, "La voz de Windows del canal %s no se pudo callar" % self.nombre)
+
+
+def _pulir(texto):
+    texto = genero.resolver(str(texto))          # «Bienvenid[o|a]» queda como le corresponde al protagonista
+    texto = palabras.pulir(texto)                # en otro idioma, ninguna palabra suelta en español
+    return formato.en_moneda(texto)              # el dinero, en la moneda de donde estás (sin una propia, tal cual)
+
+
+def resumir(texto, entero=None):
+    """El mismo mensaje sin las frases de instrucciones. Si todo eran instrucciones, se deja como estaba.
+    Lo que va en `entero` se dice siempre, aunque empiece como una instrucción: el nombre de la opción de un menú
+    («Puedes atacar a la gente de la calle: sí») o la explicación que se ha pedido con F1."""
+    hueco = "\x00"
+    if entero and entero in texto:
+        texto = texto.replace(entero, hueco, 1)
+    else:
+        entero = None
     partes = re.split(r"(?<=[.!?])\s+", texto)
-    quedan = [f for f in partes if not _INSTRUCCION.match(f)]
-    return " ".join(quedan) if quedan else texto
+    quedan = [f for f in partes if hueco in f or not _INSTRUCCION.match(f)]
+    dicho = " ".join(quedan) if quedan else texto
+    return dicho.replace(hueco, entero) if entero else dicho
 
 
 class Voz:
@@ -40,6 +177,8 @@ class Voz:
         self.detalle = "normal"     # mucho, normal o poco
         self.sapi = sapi
         self._ajustes = (0, 0, 100)
+        self.canales = {}            # nombre: CanalVoz, los que hablan con su propia voz de Windows
+        self.crear_canal = None      # para las pruebas: función() que devuelve la voz de Windows de un canal
         if not muda:
             self._iniciar(sapi)
 
@@ -75,8 +214,37 @@ class Voz:
                     pass
 
     def cambiar(self, sapi):
-        self.callar()                    # que la voz de antes no se quede a media frase con su hilo de sonido en marcha (1.8.4)
+        self.callar()                    # que la voz de antes no se quede a media frase con su hilo de sonido en marcha
+        self.callar_canales()
         self._iniciar(sapi)
+
+    def canal_aparte(self, canal):
+        """El CanalVoz por el que va ese canal, o None si va por la voz de siempre: con su opción en «windows» y solo si
+        el juego habla con un lector de pantalla (con la voz de Windows de siempre, todo sigue por ella, sin dos voces de
+        Windows a la vez)."""
+        cfg = getattr(self, "cfg", None)
+        if not canal or cfg is None or self.sapi or self.salida is None:
+            return None
+        try:
+            if cfg["voz_canal_" + canal] != "windows":
+                return None
+            ajustes = (cfg["voz_canal_%s_velocidad" % canal], cfg["voz_tono"], cfg["voz_canal_%s_volumen" % canal])
+        except KeyError:
+            return None
+        c = self.canales.get(canal)
+        if c is None:
+            c = self.canales[canal] = CanalVoz(canal, self.crear_canal)
+        c.ajustar(*ajustes)
+        return c
+
+    def paso(self):
+        """En cada fotograma: cada canal aparte dice su siguiente aviso cuando acaba el anterior."""
+        for c in self.canales.values():
+            c.avanzar()
+
+    def callar_canales(self):
+        for c in self.canales.values():
+            c.callar()
 
     def ajustar_sapi(self, velocidad, tono, volumen):
         """Ajustes de la voz del sistema, incluida la de reserva de macOS. El lector conserva sus propios ajustes."""
@@ -90,19 +258,20 @@ class Voz:
                 if poner is not None:
                     poner(max(minimo, min(maximo, int(valor))))
             except Exception:
-                pass
+                _anotar("ajuste", "La voz de Windows de un canal no acepta su velocidad, tono o volumen")
 
-    def decir(self, texto, interrumpir=False, guardar=True, hablar=True):
-        """Dice un texto. Los avisos del juego no interrumpen; los menús sí."""
+    def decir(self, texto, interrumpir=False, guardar=True, hablar=True, canal=None, entero=None):
+        """Dice un texto. Los avisos del juego no interrumpen; los menús sí. Con canal («policia», «gps»), si su opción
+        lo manda a la voz de Windows, lo dice esa voz aparte, sin cortar al lector; interrumpir solo corta a su canal.
+        Con poco detalle se quitan las instrucciones, pero nunca lo que va en `entero` (el nombre de una opción)."""
         if not texto:
             return
-        texto = genero.resolver(str(texto))          # «Bienvenid[o|a]» queda como le corresponde al protagonista
-        texto = palabras.pulir(texto)                # en otro idioma, ninguna palabra suelta en español
-        texto = formato.en_moneda(texto)             # el dinero, en la moneda de donde estás (sin una propia, tal cual)
+        texto = _pulir(texto)
         if self.detalle == "poco":
-            texto = resumir(texto)
+            texto = resumir(texto, _pulir(entero) if entero else None)
+        aparte = self.canal_aparte(canal) if canal and not self.muda else None
+        registro.voz(texto, canal if aparte is not None else None)
         self.texto_actual = texto
-        registro.voz(texto)
         if self.al_hablar is not None:
             self.al_hablar(texto)
         if guardar:
@@ -113,6 +282,12 @@ class Voz:
                 del self.registro[:1000]
             return
         if self.salida is None or not hablar:
+            return
+        if aparte is not None and aparte.poner(texto, interrumpir):
+            try:
+                self.salida.braille(texto)                       # al braille, como lo demás; el lector no lo lee
+            except Exception:
+                _anotar("braille", "El lector no acepta el braille de lo que dice un canal de voz")
             return
         try:
             self.salida.speak(texto, interrupt=interrumpir)
@@ -127,9 +302,7 @@ class Voz:
 
     def mostrar(self, texto):
         """Para cuando suena una voz grabada: el texto no se lee, pero va al braille, al historial y al registro."""
-        texto = genero.resolver(str(texto))
-        texto = palabras.pulir(texto)
-        texto = formato.en_moneda(texto)
+        texto = _pulir(texto)
         self.texto_actual = texto
         registro.voz(texto)
         self._guardar(texto)

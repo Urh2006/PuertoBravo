@@ -818,6 +818,7 @@ def escribir_instalador(nueva, programa=None, pid=None, version="", conservar_mu
         'if exist "%APP%\\data\\voces_serie" rmdir /s /q "%APP%\\data\\voces_serie"',     # las voces van ahora en data\voces
         # lo que trae de serie la versión nueva en data\mods, para saber en la próxima si has cambiado alguno (B7b)
         f'if exist "{registro_mods}" copy /y "{registro_mods}" "%APP%\\data\\{REGISTRO_MODS}" >nul',
+        f'if exist "%APP%\\data\\{REGISTRO_MODS}" if exist "{registro_mods}" del /f /q "{registro_mods}"',   # ya está en data: no queda en la carpeta de trabajo
         'rmdir /s /q "%NUEVA%"',
         'rmdir /s /q "%COPIA%"',
         apunta("TERMINADA bien %date% %time%"),
@@ -1459,19 +1460,22 @@ def texto_relanzados(r):
     return " ".join(partes)
 
 
-def lanzar_instalador(ruta_bat):
-    """Arranca el instalador en su propia consola, pero escondida: no se ve ninguna ventana mientras se actualiza."""
+def lanzar_instalador(ruta_bat, al_frente=True):
+    """Arranca el instalador en su propia consola, pero escondida: no se ve ninguna ventana mientras se actualiza. Con
+    al_frente=False (la opción «Al reabrirse tras actualizar», issue 208), el juego que se abra al final no recibe permiso
+    para ponerse delante."""
     banderas = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
     info = None
     if hasattr(subprocess, "STARTUPINFO"):
         info = subprocess.STARTUPINFO()
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = 0                                      # SW_HIDE
-        try:                                                      # el juego que se abra al final podrá ponerse delante
-            import ctypes
-            ctypes.windll.user32.AllowSetForegroundWindow(-1)     # ASFW_ANY
-        except Exception:
-            pass
+        if al_frente:
+            try:                                                  # el juego que se abra al final podrá ponerse delante
+                import ctypes
+                ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
+            except Exception:
+                pass
     subprocess.Popen([de_windows("cmd.exe"), "/c", ruta_bat], cwd=os.path.dirname(ruta_bat), creationflags=banderas, close_fds=True, startupinfo=info)
 
 

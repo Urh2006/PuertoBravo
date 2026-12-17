@@ -401,7 +401,7 @@ class Imperio:
         pct = AJ_EXP("inspeccion_base") + n * AJ_EXP("inspeccion_coche") + float(e.get("calor", 0.0)) * AJ_EXP("inspeccion_calor")
         if soborno:
             pct *= 1.0 - AJ_EXP("soborno_quita") / 100.0
-        return max(0.0, min(95.0, pct))
+        return max(0.0, min(95.0, pct * self.sis.estilos.factor("inspeccion")))
 
     def exp_valor_carga(self):
         e = self.exp()
@@ -529,7 +529,7 @@ class Imperio:
         k = min(int(n), int(c["cajas"]))
         if k <= 0:
             return 0, tr("No tienes cajas que vender.")
-        euros = int(k * float(c.get("valor", 0.0)) * self.con_mercado() / 100.0)
+        euros = int(k * float(c.get("valor", 0.0)) * self.con_mercado() / 100.0 * self.sis.estilos.factor("contrabando_venta"))
         c["cajas"] = int(c["cajas"]) - k
         if c["cajas"] <= 0:
             c["valor"] = 0.0
@@ -537,7 +537,7 @@ class Imperio:
         self.j.dinero += euros
         self.j.stats["dinero_ganado"] += euros
         self.son("dinero", cat="interfaz")
-        return euros, AJ_CON.frase("frases_venta", n=k, euros=euros) + " " + tr('Te quedan {n}.').format(n=c["cajas"])
+        return euros, AJ_CON.frase("frases_venta", n=k, euros=euros) + " " + tr('Te quedan {n}.').format(n=c["cajas"]) + self.sis.estilos.nota("contrabando_venta")
 
     # el viaje de vuelta: guardacostas en el mar, radar en el aire, controles en la carretera
     def _con_paso_carga(self):
@@ -877,7 +877,7 @@ class Imperio:
         costes = (dj["coste"] if dj else 0) + (seg["coste"] if seg else 0)
         caja = max(0, int(base * (1 + extra)))
         euros = int(base * extra) - costes                       # lo de más (o de menos) sobre lo que da el negocio cada medianoche
-        if _prob(AJ_DIS("redada_prob") * (1 - seguridad / 200.0)):
+        if _prob(AJ_DIS("redada_prob") * (1 - seguridad / 200.0)) and not self.sis.tratos_hampa.avisa_redada(l.nombre, avisos):      # tu infiltrado avisa (tratos_hampa.py)
             multa = AJ_DIS.entero("redada_multa")
             self.imp_multa(multa)
             euros, caja = -costes, 0
@@ -917,7 +917,7 @@ class Imperio:
         # el almacén de contrabando: si guardas mucho, redada
         for l in self.imp_tuyos("contrabando"):
             cajas = int(con["cajas"])
-            if cajas and _prob(AJ_CON("redada_base") + cajas * AJ_CON("redada_caja") + float(con["calor"]) * AJ_CON("redada_calor")):
+            if cajas and _prob(AJ_CON("redada_base") + cajas * AJ_CON("redada_caja") + float(con["calor"]) * AJ_CON("redada_calor")) and not self.sis.tratos_hampa.avisa_redada(l.nombre, avisos):
                 multa = AJ_CON.entero("redada_multa")
                 con["cajas"], con["valor"], con["calor"] = 0, 0.0, 0.0
                 self.imp_multa(multa)
@@ -929,7 +929,7 @@ class Imperio:
         for l in self.imp_tuyos("taller_armas"):
             if self.imp_precintado(l):
                 continue
-            if (int(arm["armas"]) or int(arm["material"])) and _prob(self.arm_riesgo()):
+            if (int(arm["armas"]) or int(arm["material"])) and _prob(self.arm_riesgo()) and not self.sis.tratos_hampa.avisa_redada(l.nombre, avisos):
                 n = int(arm["armas"])
                 multa = AJ_ARM.entero("redada_multa")
                 arm["armas"], arm["material"], arm["calor"] = 0, 0, 0.0
@@ -1020,6 +1020,8 @@ class Imperio:
             return False, self.imp_motivo()
         if self.de_servicio():
             return False, tr("Estás de servicio. Esto no es para quien lleva placa.")
+        if venta_lugares.es_tuyo(self, l):
+            return False, tr("Este local es tuyo: romperlo solo te costaría dinero a ti.")
         if self.j.arma == "punos" or (self.armas_d.get(self.j.arma) or {}).get("tipo") == "defensa":
             return False, tr("Con las manos no: empuña algo con lo que romper cristales.")
         if self.atracadas.get("destrozo:" + l.id) == self.dia:

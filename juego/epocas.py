@@ -28,7 +28,7 @@ respeta:
 
 Los números y las frases están en los datos (foro_183.json, sección epocas) y en el editor de mods.
 """
-from . import ambito, contenido
+from . import ambito, contenido, vehiculos_electricos
 from .i18n import tr
 import random
 
@@ -124,6 +124,14 @@ def mapa_presente(p):
     return p.mapas.get("puerto_bravo") or next((m for m in p.mapas.values() if epoca_mapa(p, m) is None and m.tipo != "mar"), p.mundo)
 
 
+def mapa_de_barrio(p, bid, preferido=None):
+    """La localidad (Mundo) de un barrio por su id, mirando antes la preferida (la de donde estás); None si no se encuentra."""
+    mapas = list((getattr(p, "mapas", None) or {}).values())
+    if preferido is not None:
+        mapas = [preferido] + [m for m in mapas if m is not preferido]
+    return next((m for m in mapas if any(b.get("id") == bid for b in getattr(m, "barrios", []) or [])), None)
+
+
 def epoca_barrio(p, bid):
     """La época del barrio (por su id): la de su localidad. None si es de hoy o no se encuentra."""
     for m in p.mapas.values():
@@ -173,7 +181,10 @@ def vale_en(d, epoca, clase="arma"):
 
 
 def se_vende_aqui(p, d, clase="arma"):
-    """Las tiendas solo venden lo de su época: en 1929 no hay subfusiles compactos, y hoy no se hacen berlinas de 1928."""
+    """Las tiendas solo venden lo de su época: en 1929 no hay subfusiles compactos, y hoy no se hacen berlinas de 1928.
+    En un servidor, tampoco los vehículos que solo son sin conexión (vehiculos_electricos.py)."""
+    if clase == "vehiculo" and vehiculos_electricos.fuera_de_linea(p, d.get("id")):
+        return False
     return vale_en(d, actual(p), clase)
 
 
@@ -353,6 +364,7 @@ def situar(p):
     m = getattr(p, "mundo", None)
     ambito.situar(getattr(m, "id", None), actual(p), getattr(m, "perfil", None))      # puede reconfigurar los módulos
     gente.EPOCA[0] = actual(p)
+    gente.MAPA[0] = getattr(m, "id", None)
 
 
 def al_cambiar_mapa(p, antes_id):

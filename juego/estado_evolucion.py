@@ -85,12 +85,17 @@ class EstadoTalentos(Estado):
 
 
 class EstadoMascotasMas(Estado):
-    """j.mascotas_mas (mascotas_mas.py): tu perro esperando o vigilando, su salud y tu gato."""
+    """j.mascotas_mas (mascotas_mas.py): tu perro esperando o vigilando, su salud, tu gato, dónde vive cada uno, los perros que
+    guardan tus sitios y el vecino que los cuida."""
     CAMPOS = (("espera", "mm_espera", None),          # [x, y] donde le has dicho que espere, o None
               ("vigila", "mm_vigila", False),         # espera vigilando tu coche
               ("enfermo", "mm_enfermo", False),
               ("vacuna", "mm_vacuna", -1),            # hasta qué día está vacunado
-              ("gato", "mm_gato", {}))                # {"nombre", "vinculo", "hambre"}, o vacío
+              ("gato", "mm_gato", {}),                # {"nombre", "vinculo", "hambre", "casa", "sexo"}, o vacío; "casa", la vivienda donde vive
+              ("perro_casa", "mm_perro_casa", ""),    # la vivienda donde espera tu perro cuando está en casa (vacío en las partidas de antes)
+              ("perro_sexo", "mm_perro_sexo", ""),    # "m" si es hembra; vacío o "h", macho
+              ("perros", "mm_perros", []),            # los otros perros, que guardan tus sitios (perros_guardia.py)
+              ("vecino", "mm_vecino", {}))            # {"nombre", "desde"}: el vecino que cuida de tus animales, o vacío
 
 
 class EstadoDesgaste(Estado):
@@ -168,6 +173,24 @@ class EstadoBandaViva(Estado):
               ("chofer", "bv_chofer", {}))           # {"id", "hasta"}: quien conduce por ti hoy
 
 
+class EstadoBandaEncargos(Estado):
+    """j.banda_encargos (banda_encargos.py): los tuyos que están fuera de encargo, su experiencia y el reparto de estos días."""
+    CAMPOS = (("fuera", "bec_fuera", []),            # [{"id", "enc", "arg", "sale", "vuelve", "antes", "prob"}]: minutos absolutos del juego
+              ("exp", "bec_exp", {}),                # {id del miembro: experiencia en encargos}
+              ("historial", "bec_historial", []),    # [{"id", "dia"}]: quién ha salido estos días
+              ("desplazados", "bec_desplazados", {}),   # {id del miembro: días seguidos sintiéndose desplazado}
+              ("hechos", "bec_hechos", 0))           # los que han salido bien desde siempre
+
+
+class EstadoProteccionVecinos(Estado):
+    """j.proteccion_vecinos (proteccion_vecinos.py): la prensa y la ayuda de los barrios según lo que cobras de protección."""
+    CAMPOS = (("prensa", "pvc_prensa", {}),          # {barrio: hasta qué día venden menos sus negocios}
+              ("avisado", "pvc_avisado", -1),        # hasta qué minuto absoluto del juego vale el aviso de un operativo
+              ("chivatazo", "pvc_chivatazo", {}),    # {banda: hasta qué día vale el chivatazo para robarles}
+              ("escondido", "pvc_escondido", -1),    # el último minuto absoluto en que un barrio pudo esconderte
+              ("ayudas", "pvc_ayudas", 0))           # las veces que te han ayudado
+
+
 class EstadoSaludVida(Estado):
     """j.salud_vida (salud.py, 1.8.6, issue 141): las enfermedades, el seguro médico, las muletas y las cicatrices."""
     CAMPOS = (("enferma", "sv_enferma", {}),          # {"id", "hasta", "desde"}: lo que tienes ahora
@@ -222,8 +245,9 @@ class EstadoMetas(Estado):
 
 
 class EstadoAlquiler(Estado):
-    """j.alquiler (alquileres.py, 1.8.6, issue 141): lo que tienes alquilado y desde qué día."""
-    CAMPOS = (("que", "al_que", ""), ("nombre", "al_nombre", ""), ("dia", "al_dia", -1))
+    """j.alquiler (alquileres.py, 1.8.6, issue 141): lo que tienes alquilado, desde qué día y, la moto de agua, en qué
+    embarcadero está amarrada ("" si no lo está)."""
+    CAMPOS = (("que", "al_que", ""), ("nombre", "al_nombre", ""), ("dia", "al_dia", -1), ("en", "al_en", ""))
 
 
 class EstadoFamiliaProta(Estado):
@@ -280,6 +304,10 @@ class EstadoVidaMas(Estado):
               ("seguros", "vm_seguros", []),         # "coche", "vida", "hogar"
               ("directo", "vm_directo", False), ("seguidores", "vm_seguidores", 0), ("hoy_seguidores", "vm_hoy_seg", 0), ("hoy_donado", "vm_hoy_don", 0),
               ("cronica", "vm_cronica", ""), ("diagnosticada", "vm_diagnosticada", False), ("medicada", "vm_medicada", -1),
+              # la crónica y sus causas (enfermedades_cronicas.py): su id ("" o "azar" si la encontró un chequeo al azar), por qué
+              # empezó y qué día; las noches de pasarte con el alcohol y las heridas graves, que se van olvidando
+              ("cronica_id", "vm_cronica_id", ""), ("cronica_causa", "vm_cronica_causa", ""), ("cronica_dia", "vm_cronica_dia", -1),
+              ("excesos", "vm_excesos", 0.0), ("heridas", "vm_heridas", 0.0),
               ("aficiones", "vm_aficiones", {}))     # {afición: nivel}
 
 
@@ -326,7 +354,19 @@ class EstadoBajosFondos(Estado):
               ("infiltrado", "bf_infiltrado", {}))   # {"id", "desde"}: quién de tu banda trabaja para la policía
 
 
+class EstadoTratosHampa(Estado):
+    """j.tratos_hampa (tratos_hampa.py): tu infiltrado en la comisaría, el abogado de la banda, lo tuyo con el dueño del casino y
+    el último golpe contra la policía."""
+    CAMPOS = (("topo", "th_topo", {}),              # {"n", "g", "desde", "usos", "sospecha", "turno", "investiga"}: quien te avisa desde dentro
+              ("topo_fin", "th_topo_fin", -999),     # el día en que perdiste al último, para la espera hasta el siguiente
+              ("abogado", "th_abogado", {}),         # {"n", "g", "contratado", "usos", "debe", "hasta"}
+              ("casino", "th_casino", {}),           # {"n", "g", "favores", "favor_dia", "favor", "deuda", "deuda_hasta", "veto"}
+              ("golpe", "th_golpe", -999))           # el día del último asalto al almacén de pruebas
+
+
 class EstadoNegociosMas(Estado):
-    """j.negocios_mas (negocios_mas.py y tragaperras.py, 1.8.6): lo de cada negocio nuevo tuyo y los botes de las máquinas."""
+    """j.negocios_mas (negocios_mas.py, tragaperras.py y tragaperras_historia.py): lo de cada negocio nuevo tuyo, los botes de
+    las máquinas y por dónde vas en cada tragaperras con historia."""
     CAMPOS = (("negocios", "nm_negocios", {}),       # {id del negocio: {"flota": n, "programa": id, "produce": bool}}
-              ("botes", "nm_botes", {}))             # {id de la máquina: euros del bote}
+              ("botes", "nm_botes", {}),             # {id de la máquina: euros del bote}
+              ("historias", "nm_historias", {}))     # {id de una tragaperras con historia: {"cap", "avance", "ultimo"}}

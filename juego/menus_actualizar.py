@@ -9,6 +9,7 @@ import pygame
 
 from . import VERSION, actualizador as A, registro, actualizar_macos
 from .menus import EntradaTexto, Menu, Opcion
+from . import opciones_serie as serie      # si cada opción es nueva, está cambiada o de serie
 
 TEXTO_FUENTE = {"servidor": tr("el servidor del juego"), "github": "GitHub", "ambas": tr("las dos, el servidor del juego y GitHub"), "personalizada": tr("una dirección personalizada")}
 
@@ -126,14 +127,24 @@ def _abrir(app):
     return None
 
 
+def _mac(app):
+    return sys.platform == "darwin" and not app.pruebas
+
+
+def _comprobar(app):
+    if _mac(app):
+        return actualizar_macos.comprobar(_abrir(app))
+    return A.comprobar(app.cfg["act_fuente"], app.cfg["act_url"], abrir=_abrir(app), claves=getattr(app, "act_claves", None))
+
+
 def buscar(app, al_no_haber=None):
     cfg = app.cfg
 
     def trabajo(tarea):
-        return A.comprobar(cfg["act_fuente"], cfg["act_url"], abrir=_abrir(app), claves=getattr(app, "act_claves", None))
+        return _comprobar(app)
 
     def fin(info, error):
-        registro.info("actualizar", "Búsqueda de versión nueva", fuente=cfg["act_fuente"], encontrada=getattr(info, "version", "ninguna"),
+        registro.info("actualizar", "Búsqueda de versión nueva", fuente="GitHub macOS" if _mac(app) else cfg["act_fuente"], encontrada=getattr(info, "version", "ninguna"),
                       error=f"{type(error).__name__}: {error}" if error is not None else "ninguno")
         if error is not None:
             app.son("error")
@@ -143,26 +154,32 @@ def buscar(app, al_no_haber=None):
             app.decir(tr('Tienes la última versión, la {VERSION}.').format(VERSION=(VERSION)), True)
         else:
             ofrecer(app, info)
-    app.abrir(Tarea(app, tr('Buscando actualizaciones en {v}').format(v=(TEXTO_FUENTE[cfg['act_fuente']])), trabajo, fin))
+    app.abrir(Tarea(app, tr('Buscando actualizaciones en {v}').format(v=('GitHub macOS' if _mac(app) else TEXTO_FUENTE[cfg['act_fuente']])), trabajo, fin))
 
 
 def _actualizar_mac(app, info):
-    if app.partida is not None:
-        app.decir(tr("Vuelve al menú principal para instalar la actualización."), True)
-        return
-
     def trabajo(tarea):
-        return actualizar_macos.preparar(getattr(info, "revision_mac", ""))
+        def progreso(hecho, total):
+            tarea.estado = texto_progreso(hecho, total)
+        return A.descargar(info, progreso=progreso, cancelado=lambda: tarea.cancelada)
 
-    def fin(preparada, error):
+    def fin(ruta, error):
+        app.act_tarea = None
         if error is not None:
             app.son("error")
-            app.decir(str(error) if isinstance(error, (ValueError, A.Cancelado)) else tr("No se pudo actualizar el juego."), True)
-        elif app.partida is None:
-            app.actualizacion_mac = preparada
-            app.salir()
+            app.decir(str(error) if isinstance(error, A.ErrorActualizacion) else tr("No se pudo actualizar el juego."), True)
+            return
+        try:
+            abrir_destino(os.path.dirname(ruta))
+        except OSError:
+            app.decir(ruta, True)
+            return
+        app.decir(tr("Descarga verificada. Antes de cambiar la aplicación, cierra el juego y conserva tus partidas y ajustes."), True)
 
-    app.abrir(Tarea(app, tr("Actualizar Puerto Bravo para macOS"), trabajo, fin))
+    tarea = Tarea(app, tr("Descargar para macOS y verificar SHA-256"), trabajo, fin)
+    tarea.cancelacion_segura = True
+    app.act_tarea = tarea
+    app.abrir(tarea)
 
 
 def ofrecer(app, info):
@@ -196,8 +213,8 @@ def ofrecer(app, info):
         descargar(app, info)
     m = Menu(app, tr('Hay una versión nueva, la {version}. Tienes la {VERSION}').format(version=(info.version), VERSION=(VERSION)), [
         Opcion(tr("Leer las novedades"), novedades, ayuda=tr("Te lee lo que trae la versión nueva antes de decidir si la instalas.")),
-        Opcion(tr("Actualizar Puerto Bravo para macOS") if sys.platform == "darwin" and not app.pruebas else tr('Descargar e instalar ahora, {megas} megas').format(megas=(megas)), instalar,
-               ayuda=tr("Descarga la versión nueva, comprueba que es auténtica, cierra el juego, lo actualiza y lo vuelve a abrir. Tus partidas, tus opciones, tu música y tus mods no se tocan.")),
+        Opcion(tr("Descargar para macOS y verificar SHA-256") if _mac(app) else tr('Descargar e instalar ahora, {megas} megas').format(megas=(megas)), instalar,
+               ayuda=tr("Abre la carpeta del ZIP verificado. La instalación es manual.") if _mac(app) else tr("Descarga la versión nueva, comprueba que es auténtica, cierra el juego, lo actualiza y lo vuelve a abrir. Tus partidas, tus opciones, tu música y tus mods no se tocan.")),
         Opcion(tr("Ahora no"), lambda: app.cerrar(m)),
     ])
     app.son("evento")
@@ -467,7 +484,8 @@ def _instalar(app, bat, confirmado=False):
             pygame.time.wait(4500)
             lanzado = False
             try:
-                A.lanzar_instalador(bat)
+                cfg = getattr(app, "cfg", None)
+                A.lanzar_instalador(bat, al_frente=cfg is None or cfg["act_al_reabrir"] != "avisar")
                 lanzado = True
             finally:
                 if not lanzado:                                  # el juego sigue abierto si no pudo arrancar el instalador: la prueba de voz vuelve a poder hacerse
@@ -521,21 +539,30 @@ def opciones(app):
                ayuda=tr("La versión del juego que tienes ahora. Tras actualizar, aquí tiene que salir la nueva.")),
         Opcion(tr("Buscar actualizaciones ahora"), lambda: buscar(app),
                ayuda=tr("Mira en la fuente elegida si hay una versión más nueva. Si la hay, te ofrece leer las novedades e instalarla; si no, te dice que tienes la última. Hace falta conexión.")),
-        Opcion(lambda: tr('Buscar al arrancar el juego: {v}').format(v=(tr('sí') if cfg['act_auto'] else tr('no'))), ajuste=auto,
-               ayuda=tr("Al abrir el juego mira si hay una versión nueva y te avisa. No descarga ni instala nada sin que tú lo pidas, salvo que actives la opción de abajo.")),
-        Opcion(lambda: tr('Si hay una versión nueva al arrancar, instalarla sola: {v}').format(v=(tr('sí') if cfg['act_instalar_solo'] else tr('no'))),
+        serie.marcar(app, Opcion(lambda: tr('Buscar al arrancar el juego: {v}').format(v=(tr('sí') if cfg['act_auto'] else tr('no'))), ajuste=auto,
+               ayuda=tr("Al abrir el juego mira si hay una versión nueva y te avisa. No descarga ni instala nada sin que tú lo pidas, salvo que actives la opción de abajo.")), "act_auto"),
+        *([Opcion("GitHub macOS · " + actualizar_macos.REPO, lambda: a_mano(app),
+                  ayuda=tr("Abre la página de descargas para macOS."))] if _mac(app) else [
+        serie.marcar(app, Opcion(lambda: tr('Si hay una versión nueva al arrancar, instalarla sola: {v}').format(v=(tr('sí') if cfg['act_instalar_solo'] else tr('no'))),
                ajuste=lambda d: cfg.__setitem__("act_instalar_solo", not cfg["act_instalar_solo"]),
                ayuda=tr("Con sí, cuando al abrir el juego encuentra una versión nueva, la descarga, la comprueba y la instala sin preguntarte, en cuanto estás en el menú principal. "
-                     "Te lo dice antes de empezar, y Escape lo cancela. Hace falta tener activado Buscar al arrancar. Con no, que es como viene, solo te avisa.")),
-        Opcion(lambda: tr('Al actualizar, la música y la radio: {v}').format(v=(tr('las mías, sin tocarlas') if cfg['act_musica_radio'] == 'mias' else tr('las de la versión nueva'))),
+                     "Te lo dice antes de empezar, y Escape lo cancela. Hace falta tener activado Buscar al arrancar. Con no, que es como viene, solo te avisa.")), "act_instalar_solo"),
+        serie.marcar(app, Opcion(lambda: tr('Al reabrirse tras actualizar, el juego: {v}').format(v=(tr('solo avisa, sin quitarte el foco') if cfg['act_al_reabrir'] == 'avisar' else tr('se pone delante'))),
+               ajuste=lambda d: cfg.__setitem__("act_al_reabrir", "delante" if cfg["act_al_reabrir"] == "avisar" else "avisar"),
+               ayuda=tr("Al terminar de instalar, el juego se vuelve a abrir solo. Con «se pone delante», que es como viene, su ventana pasa a primer plano para que puedas seguir "
+                     "jugando sin buscarla. Con «solo avisa», no te quita el foco: si mientras tanto estás escribiendo en otro programa, tus teclas no van a parar al juego. "
+                     "Su botón parpadea en la barra de tareas, suena un aviso y la voz dice que se ha actualizado; vuelves al juego con Alt Tabulador cuando quieras. "
+                     "Vale desde la próxima actualización.")), "act_al_reabrir"),
+        serie.marcar(app, Opcion(lambda: tr('Al actualizar, la música y la radio: {v}').format(v=(tr('las mías, sin tocarlas') if cfg['act_musica_radio'] == 'mias' else tr('las de la versión nueva'))),
                ajuste=lambda d: cfg.__setitem__("act_musica_radio", "nueva" if cfg["act_musica_radio"] == "mias" else "mias"),
                ayuda=tr("Cada versión trae siempre su música y su radio de serie, enteras. Con «las de la versión nueva», que es como viene, al instalarla sustituyen "
                      "a las que tengas. Con «las mías», la música y la radio que ya tienes en la carpeta del juego no se sobrescriben: de la versión nueva solo se añade "
                      "lo que te falte. Sirve si has cambiado alguna pieza por otra con el mismo nombre. Tu música propia, la de la carpeta mi_musica, nunca se toca. "
-                     "Vale a partir de la próxima actualización.")),
-        Opcion(lambda: tr('Actualizar desde: {v}').format(v=(TEXTO_FUENTE[cfg['act_fuente']])), ajuste=fuente,
+                     "Vale a partir de la próxima actualización.")), "act_musica_radio"),
+        ]),
+        serie.marcar(app, Opcion(lambda: (tr('Componentes: {v}') if _mac(app) else tr('Actualizar desde: {v}')).format(v=(TEXTO_FUENTE[cfg['act_fuente']])), ajuste=fuente,
                ayuda=tr("Con las flechas izquierda y derecha eliges de dónde se buscan y se descargan las versiones: el servidor del juego, GitHub, las dos o una dirección que escribas tú. "
-                     "Con las dos, se usa la versión más nueva y, si una falla, la otra. Venga de donde venga, solo se instala una versión firmada por quien publica el juego.")),
+                     "Con las dos, se usa la versión más nueva y, si una falla, la otra. Venga de donde venga, solo se instala una versión firmada por quien publica el juego.")), "act_fuente"),
         Opcion(lambda: tr("Dirección personalizada: ") + (cfg["act_url"] or "ninguna"), direccion, ayuda=tr("Solo se usa si eliges actualizar desde una dirección personalizada. Intro para escribirla.")),
         Opcion(tr("Componentes: idiomas, voces, documentación, sonidos y mods"), lambda: __import__("juego.menus_componentes", fromlist=["x"]).buscar(app),
                ayuda=tr("Lo que se publica aparte del juego, sin esperar a una versión nueva: un idioma, sus voces, la documentación corregida, un pack de sonidos o un mod. "
@@ -543,13 +570,13 @@ def opciones(app):
         Opcion(tr("Novedades de los componentes"), lambda: __import__("juego.menus_componentes", fromlist=["x"]).buscar_novedades(app),
                ayuda=tr("Qué ha traído cada versión de cada componente publicado, lo tengas o no: un idioma, unas voces, un pack de sonidos o un mod. "
                      "Intro abre uno y lees sus versiones, de la más nueva a la más antigua. Hace falta conexión.")),
-        Opcion(lambda: tr('Buscar componentes nuevos al arrancar: {v}').format(v=(tr('sí') if cfg['comp_auto'] else tr('no'))),
+        serie.marcar(app, Opcion(lambda: tr('Buscar componentes nuevos al arrancar: {v}').format(v=(tr('sí') if cfg['comp_auto'] else tr('no'))),
                ajuste=lambda d: cfg.__setitem__("comp_auto", not cfg["comp_auto"]),
-               ayuda=tr("Al abrir el juego mira si hay componentes nuevos o con versión nueva y te avisa. No instala nada sin que tú lo pidas, salvo que actives la opción de abajo.")),
-        Opcion(lambda: tr('Instalar solos los componentes nuevos de las categorías que te interesan: {v}').format(v=(tr('sí') if cfg['comp_instalar_solo'] else tr('no'))),
+               ayuda=tr("Al abrir el juego mira si hay componentes nuevos o con versión nueva y te avisa. No instala nada sin que tú lo pidas, salvo que actives la opción de abajo.")), "comp_auto"),
+        serie.marcar(app, Opcion(lambda: tr('Instalar solos los componentes nuevos de las categorías que te interesan: {v}').format(v=(tr('sí') if cfg['comp_instalar_solo'] else tr('no'))),
                ajuste=lambda d: cfg.__setitem__("comp_instalar_solo", not cfg["comp_instalar_solo"]),
                ayuda=tr("Con sí, al abrir el juego se instalan solos, sin preguntarte, los componentes nuevos o con versión nueva, pero solo de las categorías que marcaste en Componentes, "
-                     "Categorías que te interesan. Si no quieres mods, no se instala ninguno. Hace falta tener activado Buscar componentes nuevos al arrancar. Con no, que es como viene, solo te avisa.")),
+                     "Categorías que te interesan. Si no quieres mods, no se instala ninguno. Hace falta tener activado Buscar componentes nuevos al arrancar. Con no, que es como viene, solo te avisa.")), "comp_instalar_solo"),
         Opcion(tr("Actualizar a mano, si desde aquí no hay manera"), lambda: a_mano(app),
                ayuda=tr("Los pasos para poner la versión nueva tú mismo, descargándola con el navegador y descomprimiéndola encima de la carpeta del juego. Tus partidas y tus opciones se conservan.")),
         Opcion(tr("Volver"), lambda: app.cerrar(m)),
@@ -571,9 +598,10 @@ PASOS_A_MANO = (
 def a_mano(app):
     """Los pasos para actualizar sin el actualizador: para cuando un antivirus, un filtro de red o los permisos no dejan."""
     if sys.platform == "darwin" and not app.pruebas:
-        app.decir(tr("En macOS se actualiza desde el código fuente. Cierra el juego, el editor y el servidor. "
-                     "Desde la carpeta del juego, actualiza la rama principal con git pull --ff-only y ejecuta preparar_macos.command. "
-                     "No instales el ZIP de Windows."), True)
+        try:
+            abrir_destino(actualizar_macos.PAGINA)
+        except OSError:
+            app.decir(actualizar_macos.PAGINA, True)
         return
 
     def abrir_pagina():
@@ -611,6 +639,8 @@ def al_arrancar(app):
         if A.puede_instalar():                                   # solo en el juego compilado: quita lo que esta versión ya no usa
             A.borrar_obsoletos()                                 # (por si el instalador de la versión anterior aún no lo sabía hacer)
         registro.info("actualizar", "Primera sesión tras actualizar", version=VERSION)
+        if app.cfg["act_al_reabrir"] == "avisar":
+            app.son("notificacion")                              # sin el foco, un sonido además de la voz (issue 208)
         servidores = A.texto_relanzados(A.leer_registro_instalador())
         app.decir(tr('Juego actualizado a la versión {VERSION}. Las novedades están en el menú principal, en Acerca de, Novedades de esta versión.').format(VERSION=(VERSION)) + (" " + servidores if servidores else ""))
     elif "--actualizacion-fallida" in sys.argv:
@@ -650,11 +680,10 @@ def comprobar_arranque(app):
     """
     if app.cfg["act_auto"]:
         try:
-            app.act_aviso = A.comprobar(app.cfg["act_fuente"], app.cfg["act_url"],
-                                        abrir=_abrir(app), claves=getattr(app, "act_claves", None))
-            registro.info("actualizar", "Comprobación al arrancar", fuente=app.cfg["act_fuente"], encontrada=getattr(app.act_aviso, "version", "ninguna"))
+            app.act_aviso = _comprobar(app)
+            registro.info("actualizar", "Comprobación al arrancar", fuente="GitHub macOS" if _mac(app) else app.cfg["act_fuente"], encontrada=getattr(app.act_aviso, "version", "ninguna"))
         except Exception as e:
-            registro.info("actualizar", "Comprobación al arrancar sin resultado", fuente=app.cfg["act_fuente"], motivo=f"{type(e).__name__}: {e}")
+            registro.info("actualizar", "Comprobación al arrancar sin resultado", fuente="GitHub macOS" if _mac(app) else app.cfg["act_fuente"], motivo=f"{type(e).__name__}: {e}")
             app.act_aviso = None             # sin conexión o sin fuente: al arrancar no se molesta con errores,
             app.act_sin_red = str(e) if isinstance(e, A.ErrorActualizacion) else tr("no se pudo conectar.")      # pero queda dicho en Opciones, Actualizaciones
     if app.cfg["comp_auto"]:
@@ -679,9 +708,6 @@ def paso(app):
         return
     app.act_aviso = None
     app.son("evento")
-    if sys.platform == "darwin" and not app.pruebas and app.cfg["act_instalar_solo"] and getattr(info, "revision_mac", ""):
-        _actualizar_mac(app, info)
-        return
     if app.cfg["act_instalar_solo"] and A.puede_instalar() and not A.problema_para_descargar(info, libre=getattr(app, "act_libre", None), escribible=getattr(app, "act_escribible", None)):
         registro.info("actualizar", "Instalación sola al arrancar", version=info.version)
         app.decir(tr('Hay una versión nueva del juego, la {version}, y la instalas sola, como pediste en Opciones, Actualizaciones. Escape la cancela.').format(version=(info.version)))

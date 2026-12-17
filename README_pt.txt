@@ -1,5 +1,5 @@
 PUERTO BRAVO: LEY DEL ASFALTO
-Audiogame de mundo aberto, em português do Brasil, inglês, espanhol, vietnamita, russo, polonês e chinês simplificado, totalmente acessível. Versão 1.8.7.
+Audiogame de mundo aberto, em português do Brasil, inglês, espanhol, vietnamita, russo, polonês e chinês simplificado, totalmente acessível. Versão 1.8.8.
 Você joga só pelo som, com o teclado ou com um controle Xbox ou PlayStation.
 
 PARA JOGAR
@@ -63,3 +63,7 @@ SUAS COISAS
 
 REQUISITOS
   Windows 10 ou 11 e fones de ouvido estéreo.
+
+  Joga no Mac? Urh2006 mantém uma versão comunitária para macOS e VoiceOver,
+  com downloads para Apple Silicon e Intel: https://github.com/Urh2006/PuertoBravo
+  Não é a versão oficial. Muito obrigado pelo trabalho e por mantê-la.

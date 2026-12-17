@@ -73,11 +73,13 @@ velocidad, tono y volumen. Para comprobar izquierda, derecha y profundidad, usa 
 ## Actualización
 
 Los componentes mantienen el mecanismo de descarga y verificación del juego. El ZIP de Windows no sirve para macOS.
-Para autorizar una actualización del clon, quien publica puede definir PUERTOBRAVO_COMMIT_MACOS con los 40 dígitos
-hexadecimales de la revisión probada y pública antes de publicar. La firma de version.json cubre también macos_commit.
-En la rama main limpia, el juego comprueba que la revisión procede del repositorio original y permite un avance directo,
-sin sobrescribir archivos ignorados. La instalación se realiza al cerrar el juego. Si han cambiado las dependencias o
-hay modificaciones locales, hay que revisar los cambios a mano. Antes de actualizar cierra el editor y el servidor.
+En Opciones, Actualizaciones se consulta la última edición estable de este repositorio, también al arrancar si lo activas.
+La etiqueta debe ser macOS-v seguida de la versión del juego. Se descarga el ZIP del procesador en data/actualizacion,
+se verifica su tamaño y SHA-256 con los datos de GitHub y se abre la carpeta en Finder. La instalación es manual.
+No reemplaces la aplicación anterior sin guardar tus datos. La selección de fuente solo afecta a los componentes.
+
+In Options, Updates, the Mac build checks this fork for stable releases and verifies the size and SHA-256 of the ZIP
+for your processor. Finder opens the download folder. Follow the manual installation instructions above.
 
 ## Pruebas
 

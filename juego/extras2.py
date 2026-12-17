@@ -6,7 +6,7 @@ import random
 
 from . import gente as G, vuelo
 from . import mundo as M
-from . import ambito, epocas, mochila, noqueo
+from . import ambito, epocas, inicio_personaje, mochila, noqueo, sucesos_entorno
 from .entidades import Objeto, Persona
 
 HABILIDADES = {
@@ -57,6 +57,7 @@ def misiones_por_hacer(p):
         if m is None or mid in pila:
             return False
         ok = ((p.cfg["adultos"] or not m.get("adultos")) and m.get("lugar") in p.lugares and _decision_posible(p, m)
+              and inicio_personaje.vale_mision(p, m)
               and not (servidor and (mid in sin_conexion or m.get("honrada"))))
         ok = ok and all(posible(r, pila + (mid,)) for r in m.get("requiere", []))
         ok = ok and all(any(posible(r, pila + (mid,)) for r in g) for g in grupos_alguna(m.get("requiere_alguna")))
@@ -160,7 +161,7 @@ def _puntos_max():
 
 
 # Las clases de suceso callejero que sabe llevar el juego; cada suceso de los datos (sección sucesos) es de una.
-CLASES_SUCESO = ("objeto", "atraco", "banda", "acoso")      # acoso: de noche, alguien te sigue (defensa.py)
+CLASES_SUCESO = ("objeto", "atraco", "banda", "acoso") + sucesos_entorno.CLASES      # acoso: de noche, alguien te sigue (defensa.py)
 SUCESO_OBJETO = "suceso_objeto"  # lo que se encuentra en un suceso y va a lo que llevas encima (objeto_id del suceso)
 
 
@@ -221,10 +222,16 @@ class Extras2:
 
     # ----------------------------------------------------------------- noticias
     def _noticias(self, dt):
-        if not self.j.veh or self.app.radio.id_actual() != "noticias" or presente_pausa.pausado(self):
+        """El Faro Noticias: en el vehículo, con los auriculares y, a pie, por el móvil si la opción lo dice (radio_propia.py)."""
+        por = self.sis.radio_propia.noticias_por()
+        if por is None or presente_pausa.pausado(self):
             return                                               # en otra época, ni una noticia de hoy (foro 965)
         self.t_noticia -= dt
         if self.t_noticia > 0:
+            return
+        if por == "movil":
+            self.t_noticia = self.sis.radio_propia.espera_movil()
+            self.sis.radio_propia.noticia_al_movil(self.noticia())
             return
         self.t_noticia = random.uniform(18, 28)
         if self.pe_tertulia_ahora():                             # de noche, la tertulia: llaman los oyentes (periodico.py)
@@ -349,6 +356,8 @@ class Extras2:
                 continue                                         # los que son de otras localidades, épocas o perfiles (ambito.py)
             if s.get("clase") == "acoso" and not self.acoso_posible():      # solo de noche y a pie
                 continue
+            if not self.sis.sucesos_entorno.vale(s):             # solo en sus entornos: la calle, el campo, el mar (sucesos_entorno.py)
+                continue
             out.append(s)
         return out
 
@@ -361,6 +370,9 @@ class Extras2:
             if ev.get("clase") == "acoso":                       # de noche, alguien te sigue: lo lleva defensa.py
                 self.acoso_paso(ev, dt)
                 return
+            if ev.get("clase") in sucesos_entorno.CLASES:        # un animal extraviado o una llamada de auxilio (sucesos_entorno.py)
+                self.sis.sucesos_entorno.paso(ev, dt)
+                return
             malos = [p for p in ev.get("personas", []) if p.tipo == "enemigo"]
             if ev.get("clase", ev["tipo"]) in ("atraco", "banda") and malos and all(p.muerto or noqueo.fuera_de_combate(p) for p in malos):
                 self._fin_evento(s.get("gracias") or tr("Los vecinos, agradecidos, hacen una colecta para ti."), ev["premio"])
@@ -372,7 +384,7 @@ class Extras2:
             elif ev["t"] <= 0:
                 self._fin_evento(s.get("pierdes") or tr("Ya no hay nada que hacer: el suceso ha terminado."))
             return
-        if self.mision or self.trabajo or self.guerra or j.estrellas or self.mundo.tipo in ("mar", "isla") or self.transicion or not self.cfg["sucesos"]:
+        if self.mision or self.trabajo or self.guerra or j.estrellas or self.transicion or not self.cfg["sucesos"]:
             return
         if self.volando() and self.vuelo_real() and self.vuelo_alt() >= vuelo.AJ("alt_alta"):
             return                                               # volando alto no te enteras de lo que pasa en la calle
@@ -386,7 +398,11 @@ class Extras2:
         if not posibles:
             self.t_evento = 60
             return
-        s = random.choices(posibles, weights=[self.nar_peso(x) for x in posibles])[0]      # el peso de los datos, o el que pone el narrador
+        s = random.choices(posibles, weights=[self.nar_peso(x) * self.sis.sucesos_entorno.peso(x) for x in posibles])[0]      # el peso de los datos, o el que pone el narrador
+        if s.get("clase") in sucesos_entorno.CLASES:            # los del campo y los del mar, con sus grados (sucesos_entorno.py)
+            if self.sis.sucesos_entorno.saltar(s) or not self.sis.sucesos_entorno.empezar(s):
+                self.t_evento = 30
+            return
         pos = self._punto_cercano(45, 80)
         if pos is None:
             self.t_evento = 20
@@ -399,6 +415,7 @@ class Extras2:
         self.son(s.get("sonido") or "evento", cat="interfaz")
         if self.cfg["paseo_sucesos"]:
             self.parar_paseo(tr("Dejas de caminar solo: pasa algo cerca."))      # no sigues de largo (foro 1023); con su opción (foro 1054)
+        self.sis.sucesos_volante.al_suceso(tipo)                 # y en un vehículo, el piloto se para o frenas, con su opción (sucesos_volante.py)
         lo, hi = _rango(s.get("premio"), 150, 400)
         aviso = str(s.get("aviso") or s.get("nombre") or "")
         if tipo == "objeto":
@@ -553,6 +570,11 @@ class Extras2:
     # policía en mitad del combate. Se entra al empezar el combate y se vuelve a la puerta del gimnasio al terminar, de
     # cualquier manera: ganando, perdiendo, dejándolo o cayendo. En un servidor, y en las peleas ilegales de los mods, se
     # sigue peleando en la calle.
+    def combate_en_ring(self, paso):
+        """¿Es este paso un asalto de un combate del gimnasio? El rival está delante desde la campana, así que el GPS no
+        marca nada ni pita (al terminar, la vuelta a la puerta del gimnasio es automática)."""
+        return bool(self.mision and self.mision["def"].get("solo_punos") and paso.get("tipo") == "eliminar" and paso.get("ya"))
+
     def hay_arena(self):
         return ARENA in self.mapas and ARENA_RING in self.lugares and not getattr(self, "en_servidor", False)
 

@@ -19,7 +19,7 @@ from . import contenido
 from .i18n import tr
 from .ajustes import Ajustes
 from .subsistemas import Subsistema, registrar
-from . import gente, rivales
+from . import gente, prestigio_vivo, rivales
 from .menus import Menu, Opcion
 from .gente import BANDAS
 
@@ -121,7 +121,7 @@ class Negocios(Subsistema):
         f *= self.nivel_barrio(p.sis.apagones._barrio_de(l))[1]
         faltan = self.j.negocios_vida.faltan.get(l.id, 0)
         f *= max(0.0, 1 - faltan * AJ("falta_resta") / 100.0)
-        return f
+        return f * p.sis.plantilla_oficina.factor(l)            # la gente que manda la Oficina de Empleo (plantilla_oficina.py)
 
     # ------------------------------------------------------------------ cada día
     def _al_dia(self, dia):
@@ -195,7 +195,7 @@ class Negocios(Subsistema):
     def como_te_ven(self):
         p = self.p
         j = p.j
-        out = [tr("Prestigio entre los vecinos: {n} de 100.").format(n=int(j.ciudadania)), tr("Fama en la calle: {n} de 100.").format(n=int(j.reputacion or 0))]
+        out = [tr("Prestigio entre los vecinos: {cifra}.").format(cifra=prestigio_vivo.cifra(p)), tr("Fama en la calle: {n} de 100.").format(n=int(j.reputacion or 0))]
         for banda, v in sorted((j.rep_bandas or {}).items()):
             try:
                 out.append(tr("{b}: {t}.").format(b=banda, t=p.rep_banda_txt(banda)))

@@ -150,8 +150,8 @@ class Golpes:
         genero = genero or random.choice("hm")
         usados = {f.get("n") for f in j.banda_gente if isinstance(f, dict)}
         if not nombre:
-            libres = [n for n in G.nombres(genero) if n not in usados] or list(G.nombres(genero))
-            nombre = random.choice(libres)
+            nombre = random.choice(G.nombres(genero))
+        nombre = G.con_apellido(nombre, usados=usados)          # con apellido, para no confundir a dos que se llaman igual
         return {"id": max([int(f.get("id", 0)) for f in j.banda_gente if isinstance(f, dict)] or [0]) + 1, "n": nombre, "g": genero,
                 "punteria": random.randint(a, b), "conduccion": random.randint(a, b),
                 "nervios": int(nervios) if nervios is not None else random.randint(a, b),
@@ -177,6 +177,12 @@ class Golpes:
             f.setdefault("id", 0)
             f.setdefault("rango", "soldado")                     # una partida anterior, sin rangos: eran de la banda de verdad (banda_propia.py)
             f.setdefault("meritos", 0)
+        usados = {f["n"] for f in j.banda_gente}
+        for f in j.banda_gente:
+            if G.solo_nombre(f["n"]):                            # de una partida anterior, sin apellido: el suyo, siempre el mismo
+                usados.discard(f["n"])
+                f["n"] = G.con_apellido(f["n"], clave="{}:banda:{}".format(getattr(j, "semilla", 0), f["id"]), usados=usados)
+                usados.add(f["n"])
         n = max(0, int(j.banda))
         while len(j.banda_gente) < n:
             j.banda_gente.append(self._ficha_banda())
@@ -335,6 +341,9 @@ class Golpes:
              "veh": None, "veh_tuyo": False, "subido": False, "t_tirador": 0.0, "t0": self.t, "detenidos": [], "heridos": [], "fallos": {},
              "caja_dicho": set(), "heroe": None, "alarma_antes": None, "tarde": None, "nivel": 1, "botin": int(m.get("botin_bruto", 0))}
         g["nivel"] = next((int(p.get("nivel", 1)) for p in m["pasos"] if p["tipo"] == "policia"), 0)
+        if g["nivel"]:                                           # golpe y fuga: más botín, y la policía llega con más (estilos.py)
+            g["nivel"] = min(5, g["nivel"] + int(round(self.sis.estilos.suma("golpe_busqueda"))))
+        g["botin"] = int(round(g["botin"] * self.sis.estilos.factor("golpe_botin")))
         g["guardias"] = any(p["tipo"] == "eliminar" for p in m["pasos"])
         for bid, pid in (plan.get("papeles") or {}).items():
             par = pares.get(int(bid))
@@ -800,6 +809,7 @@ class Golpes:
                     self.decir(opina)
             if g["heridos"] and not callar:
                 self.decir(tr('{_lista_txt} cobra igual, pero no podrá trabajar hasta que se cure.').format(_lista_txt=(_lista_txt(g['heridos']))))
+            self.sis.estilos.al_golpe(True, fichas)              # el escondite enfría la búsqueda (estilos.py)
             return
         if m is not None and g["botin"]:
             m.setdefault("recompensa", {})["dinero"] = int(g["botin"])       # un reintento empieza con el botín entero
@@ -813,6 +823,7 @@ class Golpes:
             if not callar:
                 self.decir(AJ.frase("frases_se_va", nombre=f["n"]) + tr(' Quedáis {banda}.').format(banda=(self.j.banda)))
         self.j.stats["golpes_fallidos"] = self.j.stats.get("golpes_fallidos", 0) + 1
+        self.sis.estilos.al_golpe(False, fichas)                 # con golpe y fuga, la banda se puede desarmar (estilos.py)
 
     def golpe_estado_txt(self):
         """Para la tecla del objetivo: en qué fase va el golpe y quién hace qué."""

@@ -3,6 +3,7 @@ from .i18n import tr
 from . import genero, reparto
 from .menus import EntradaTexto, Menu, Opcion
 from .trabajos import NOMBRE_TRABAJO
+from . import universidad, vida_honrada
 from .vida import HAB_NOMBRE, MAX_NIVEL, MAX_NOMBRE, PUNTOS, RANGOS, VENTAJAS, limpiar_nombre, personaje_propio
 
 DONDE = {"taxi": tr("un taxi"), "ambulancia": tr("una ambulancia"), "autobus": tr("un autobús"), "vigilante": tr("un coche patrulla"), "camion": tr("un camión"),
@@ -44,7 +45,7 @@ def elegir_personaje(app):
     ops.append(Opcion(tr("Crear tu propio personaje"), lambda: crear_personaje(app),
                       ayuda=tr("Le pones nombre y apellido, eliges si te hablan en masculino o en femenino, repartes ocho niveles entre las cuatro habilidades y escoges con qué empiezas.")))
     ops.append(Opcion(tr("Volver"), lambda: app.cerrar(m)))
-    m = Menu(app, tr("Elige tu personaje"), ops, intro=tr("La historia es la misma para todos; cambian las ventajas con las que empiezas. La última opción te deja crear el tuyo"))
+    m = Menu(app, tr("Elige tu personaje"), ops, intro=tr("Cada personaje puede traer su propia historia y su propio sitio de inicio. Si no los trae, empiezas la historia de siempre. La última opción te deja crear el tuyo"))
     app.abrir(m)
 
 
@@ -256,6 +257,7 @@ def empleo(p, l):
     ops.append(Opcion(lambda: tr("Contratos fijos: carrera con jefe, nómina y ascensos. ") + p.hon_contrato_txt(), lambda: mh.menu_empleos(p, l),
                       ayuda=tr("Opcional. Firmas con una empresa: te pide unos turnos cada periodo, te evalúa, te paga una nómina además de cada turno y te asciende si cumples. "
                             "Si faltas o lo haces mal, avisos y despido. Sin contrato, todo sigue como siempre.")))
+    ops += vida_honrada.opciones_lugar(p, l)                     # la bolsa de empleo para tus negocios (plantilla_oficina.py)
     _menu(p, l, ops, tr("Aquí están todos los trabajos honrados del juego"))
 
 
@@ -268,6 +270,7 @@ def academia(p, l):
         ops.append(Opcion(lambda: tr('Curso de recuperación de puntos del carné: {int} euros y cuatro horas.').format(int=(int(R.aj('precio_carne')))) + p.carne_txt(), p.recuperar_carne,
                           ayuda=tr('Devuelve {int} puntos, hasta el tope de {int2}. Si te lo han retirado, con el curso vuelves a tenerlo.').format(int=(int(R.aj('puntos_curso'))), int2=(int(R.aj('puntos_carne'))))))
     ops += p.sis.carnes.opciones_academia(l)                     # el carné de moto, el de coche y la licencia de armas (carnes.py, 1.8.6)
+    ops += universidad.opciones_academia(p, l, Opcion)          # las carreras son en la universidad, no aquí
     if p.datos.get("titulos"):
         from . import menus_honrado as mh
         ops.append(Opcion(lambda: tr("Estudios con título. ") + mh.estudios_txt(p), lambda: mh.menu_estudios(p, l),
@@ -290,6 +293,7 @@ def ong(p, l):
                              p.hon_chavales,
                              ayuda=tr('Sin cobrar, para que no acaben en la calle. Baja tu fama en la calle unos {fama} puntos sin tocar tu prestigio ni tu empleo, y los vecinos lo ven con buenos ojos. '
                                       'Una vez al día. Sirve si la fama te ha subido sin buscarla: con mucho prestigio y algo de fama, el barrio empieza a sospechar que llevas una doble vida.').format(fama=HON.entero("chavales_fama"))))
+    ops += vida_honrada.opciones_lugar(p, l)                     # echar una mano en el banco de alimentos (puesto_mercado.py)
     _menu(p, l, ops)
 
 

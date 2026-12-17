@@ -1,5 +1,6 @@
 """Actividades libres: pesca, atracos a peatones, guardaespaldas, sirenas y lotería."""
 from .i18n import tr
+from . import botin_companeros
 import math
 import random
 
@@ -171,12 +172,13 @@ class Extras:
             d = a.dist(px, py)
             if d > 60:
                 a.x, a.y = self.mundo.punto_libre(px - 2, py - 2)
-            elif d > 3.5:
-                self._andar_hacia(a, px, py, 5.6 if d > 10 else 3.0, dt)
-                a.t_paso -= dt
-                if a.t_paso <= 0:
-                    a.t_paso = 0.4
-                    self.son("paso_npc", xy=(a.x, a.y), ref=3, maxd=25, vol=0.6, tono=0.8)
+            else:
+                if not botin_companeros.paso_aliado(self, a, dt) and d > 3.5:
+                    self._andar_hacia(a, px, py, 5.6 if d > 10 else 3.0, dt)
+                    a.t_paso -= dt
+                    if a.t_paso <= 0:
+                        a.t_paso = 0.4
+                        self.son("paso_npc", xy=(a.x, a.y), ref=3, maxd=25, vol=0.6, tono=0.8)
         a.t_disparo -= dt
         if a.t_disparo > 0:
             return

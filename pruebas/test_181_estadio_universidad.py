@@ -246,7 +246,7 @@ def test_el_partido_de_fuera_por_la_radio_y_las_apuestas(robot):
     cuotas = p.est_cuotas(k, a, b)
     assert all(c >= 1.1 for c in cuotas.values())
     _entrar(robot, p, l)
-    _elegir(robot, "Apostar a los caballos") if robot.app.pila[-1].opciones[0].texto.startswith("Apostar a los caballos") else None
+    _elegir(robot, "Apostar a las carreras de caballos") if robot.app.pila[-1].opciones[0].texto.startswith("Apostar a las carreras de caballos") else None
     t = _textos(robot)
     assert any(x.startswith("Oír por la radio el partido del Atlético") for x in t), t
     _elegir(robot, "Oír por la radio")
@@ -589,7 +589,7 @@ def test_los_datos_traen_todo_y_el_editor_lo_edita(robot):
     d = M.cargar_datos()
     for clave in M.SECCIONES_ESTADIO:
         assert d[clave], clave
-    assert len(d["ligas"]) == 4 and len(d["carreras_universidad"]) == 5 and len([x for x in d["libros_biblioteca"] if x["tipo"] == "audiolibro"]) == 4
+    assert len(d["ligas"]) == 4 and len(d["carreras_universidad"]) == 6 and len([x for x in d["libros_biblioteca"] if x["tipo"] == "audiolibro"]) == 4
     for c in d["carreras_universidad"]:
         assert len(c["preguntas"]) >= U.AJ.entero("preguntas_examen") and all(0 <= q["correcta"] < len(q["opciones"]) for q in c["preguntas"])
     from editor import esquema

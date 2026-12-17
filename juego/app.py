@@ -14,16 +14,44 @@ from .musica import MusicaAmbiente, Radio
 from .voz import Voz
 
 
-def al_frente():
-    """Pone la ventana del juego en primer plano. Tras actualizar la abre el instalador, que va escondido, y Windows no
-    deja que se ponga delante sola: quien juega con lector se quedaría en otra ventana sin saberlo."""
+# FlashWindowEx: el botón de la barra de tareas y el título parpadean hasta que se vuelve a la ventana (issue 208).
+_FLASHW_ALL, _FLASHW_TIMERNOFG = 0x3, 0xC
+
+
+def parpadear_en_la_barra(u32, hwnd):
+    """Aviso sin robar el teclado: el botón del juego parpadea en la barra de tareas hasta que se vuelve a la ventana."""
+    import ctypes
+
+    class PARPADEO(ctypes.Structure):                   # FLASHWINFO
+        _fields_ = [("cbSize", ctypes.c_uint), ("hwnd", ctypes.c_void_p), ("dwFlags", ctypes.c_ulong),
+                    ("uCount", ctypes.c_uint), ("dwTimeout", ctypes.c_ulong)]
+    f = PARPADEO()
+    f.cbSize = ctypes.sizeof(f)
+    f.hwnd = hwnd
+    f.dwFlags = _FLASHW_ALL | _FLASHW_TIMERNOFG
+    f.uCount = 0
+    f.dwTimeout = 0
+    u32.FlashWindowEx(ctypes.byref(f))
+
+
+def al_frente(modo="delante"):
+    """Tras actualizar abre el juego el instalador, que va escondido, y Windows no deja que se ponga delante solo: quien
+    juega con lector se quedaría en otra ventana sin saberlo. Con modo «delante» (lo de serie) la ventana pasa a primer
+    plano. Con «avisar» (Opciones, Actualizaciones, issue 208) no quita el foco, que podría llevarse lo que se escribe en
+    otro programa: el botón parpadea en la barra de tareas, y la voz y un sonido avisan (menus_actualizar.al_arrancar)."""
     if os.name != "nt":
         return
     try:
         import ctypes
         u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
         hwnd = pygame.display.get_wm_info().get("window")
-        if not hwnd or u32.SetForegroundWindow(hwnd):
+        if not hwnd:
+            return
+        if modo == "avisar":
+            parpadear_en_la_barra(u32, hwnd)
+            registro.info("arranque", "Reabierto tras actualizar: aviso en la barra de tareas, sin quitar el foco")
+            return
+        if u32.SetForegroundWindow(hwnd):
             return
         delante = u32.GetForegroundWindow()
         suyo = u32.GetWindowThreadProcessId(delante, None) if delante else 0
@@ -39,6 +67,20 @@ def al_frente():
         registro.info("arranque", "Ventana al frente tras actualizar", conseguido=u32.GetForegroundWindow() == hwnd)
     except Exception as e:
         registro.aviso("arranque", "No se pudo poner la ventana al frente: " + str(e))
+
+
+def sin_letras_que_no_llegan(eventos):
+    """Lo que se escribe es lo que Windows manda como texto (TEXTINPUT). Con una tecla muerta (el acento grave, el
+    circunflejo, la virgulilla, el apóstrofo del teclado internacional), la pulsación trae el signo en «unicode» aunque
+    Windows no escribe nada todavía: la letra llega con la tecla siguiente, ya acentuada (`, a: à). A una pulsación sin
+    texto detrás se le quita esa letra, para que el cuadro de texto del juego no escriba «`à». Devuelve la lista."""
+    for n, ev in enumerate(eventos):
+        if ev.type != pygame.KEYDOWN or not getattr(ev, "unicode", ""):
+            continue
+        siguiente = next((e for e in eventos[n + 1:] if e.type in (pygame.KEYDOWN, pygame.TEXTINPUT)), None)
+        if siguiente is None or siguiente.type != pygame.TEXTINPUT:
+            ev.unicode = ""
+    return eventos
 
 
 class EventoFalso:
@@ -107,7 +149,7 @@ class App:
                 voz_macos.activar()
                 pygame.event.pump()
             elif "--tras-actualizar" in sys.argv or "--actualizacion-fallida" in sys.argv:
-                al_frente()                                   # lo abre el instalador: sin esto, Windows lo deja detrás
+                al_frente(self.cfg["act_al_reabrir"])                                   # lo abre el instalador: sin esto, Windows lo deja detrás
             pygame.key.set_repeat(0)
             self.fuente = pygame.font.SysFont(__import__("juego.i18n", fromlist=["x"]).fuentes_ventana(), 26)
             self.fuente_g = pygame.font.SysFont(__import__("juego.i18n", fromlist=["x"]).fuentes_ventana(), 38, bold=True)
@@ -165,6 +207,7 @@ class App:
         self.voz.ajustar_sapi(self.cfg["voz_velocidad"], self.cfg["voz_tono"], self.cfg["voz_volumen"])
         self.mez.tinnitus = self.cfg["tinnitus"]
         self.mez.poner_limite(self.cfg["sonidos_a_la_vez"])        # cuántos sonidos a la vez (1.8.4, equipos modestos)
+        self.mez.prioridad_propios = bool(self.cfg["sonidos_propios"])      # y tus propios sonidos, por delante en ese tope
         if not self.mez.tinnitus:
             self.mez.oido_hasta = 0.
         for grupo in ("vehiculos", "combate", "dialogo"):
@@ -178,7 +221,8 @@ class App:
         kw.setdefault("cat", "interfaz")
         return self.mez.sonar(nombre, **kw)
 
-    def decir(self, texto, interrumpir=False, guardar=True):
+    def decir(self, texto, interrumpir=False, guardar=True, entero=None):
+        """Con `entero`, lo que se dice siempre entero aunque la voz vaya con poco detalle (voz.resumir)."""
         self.voz.detalle = self.cfg["detalle_voz"]
         # En segundo plano, con la opción de serie, no habla: no interrumpe a tu lector en otra ventana. Lo dicho va igual
         # al historial, así que al volver lo repasas con Re Pág.
@@ -186,11 +230,14 @@ class App:
         md = getattr(self, "mando", None)
         if md is not None and isinstance(texto, str):
             texto = md.textos_fuera(texto)                       # en una pantalla aparte, con mando: sus botones en vez de las teclas (1.8.4)
-        self.voz.decir(texto, interrumpir, guardar, hablar=hablar)
+            if isinstance(entero, str):
+                entero = md.textos_fuera(entero)
+        self.voz.decir(texto, interrumpir, guardar, hablar=hablar, entero=entero)
 
-    def decir_menu(self, texto):
-        """Lo que se lee al abrir un menú o al moverse por él: se vuelve a oír volviendo, así que no llena el historial."""
-        self.decir(texto, True, guardar=bool(self.cfg["historial_menus"]))
+    def decir_menu(self, texto, entero=None):
+        """Lo que se lee al abrir un menú o al moverse por él: se vuelve a oír volviendo, así que no llena el historial.
+        `entero` es el nombre de la opción, que se dice siempre aunque empiece como una instrucción («Puedes...»)."""
+        self.decir(texto, True, guardar=bool(self.cfg["historial_menus"]), entero=entero)
 
     def recargar_sonidos(self):
         """Vuelve a cargar los sonidos: tras elegir otro pack o cambiar el igualado de volumen."""
@@ -355,6 +402,8 @@ class App:
         return type(self.pila[-1]).__name__ not in ("EntradaTexto", "Captura")
 
     def evento_tecla(self, ev):
+        if ev.key == pygame.K_F4 and (getattr(ev, "mod", 0) or 0) & pygame.KMOD_ALT and not getattr(ev, "mando", False):
+            return                                               # Alt+F4 cierra la ventana: no es la F4 del juego (quitaba la baliza al cerrar)
         if self.cfg["teclas"] and not getattr(ev, "mando", False) and self._teclas_propias():      # lo del mando ya viene como función, no como tecla física
             # cada tecla hace la función que el jugador le haya puesto
             from . import teclado
@@ -401,6 +450,7 @@ class App:
                 self.t_estado = 0.0
                 registro.estado()
         self._recarga_pendiente(dt)                              # el pack de sonidos en el que te has parado (1.8.4)
+        self.voz.paso()                                          # la radio de la policía y el GPS con su propia voz de Windows
         for tarea in list(getattr(self, "tareas_fondo", ())):    # descargas que siguen mientras juegas
             if tarea.paso_fondo():
                 self.tareas_fondo.remove(tarea)
@@ -475,33 +525,8 @@ class App:
         try:
             while self.activo:
                 dt = self.reloj.tick(60) / 1000.0
-                for ev in pygame.event.get():
-                    if self.mando.evento(ev):
-                        continue
-                    if ev.type == pygame.QUIT:
-                        self.activo = False
-                    elif ev.type == pygame.KEYDOWN:
-                        if sys.platform == "darwin" and ev.mod & pygame.KMOD_GUI:
-                            if ev.key == pygame.K_q:
-                                self.salir()
-                            elif ev.key == pygame.K_v and self.pila and hasattr(self.pila[-1], "texto_tecleado"):
-                                self.evento_tecla(ev)
-                            continue
-                        self.evento_tecla(ev)
-                    elif ev.type == pygame.TEXTINPUT:
-                        self.evento_texto(ev.text)
-                    elif ev.type == pygame.KEYUP:
-                        self.teclas.discard(ev.key)
-                        if self.cfg["teclas"]:
-                            from . import teclado
-                            self.teclas.discard(teclado.traducir(self.cfg, ev.key))
-                    elif ev.type in (pygame.WINDOWFOCUSLOST,):
-                        self.teclas.clear()
-                        self.con_foco = False
-                    elif ev.type in (pygame.WINDOWFOCUSGAINED,):
-                        self.con_foco = True
-                    elif ev.type == pygame.VIDEORESIZE:
-                        ultimo = None                              # la ventana grande, agrandada a mano: se vuelve a pintar
+                if self.atender(pygame.event.get()):
+                    ultimo = None                                  # la ventana grande, agrandada a mano: se vuelve a pintar
                 self.paso(dt)
                 self.t_dibujo = getattr(self, "t_dibujo", 0.0) - dt
                 if self.texto_ventana() != ultimo or (self.cfg["vista_estado"] and self.t_dibujo <= 0):
@@ -512,6 +537,38 @@ class App:
             self._registrar_error()
         finally:
             self.cerrar_todo()
+
+    def atender(self, eventos):
+        """Los eventos de un fotograma: teclas, texto, mando y ventana. Devuelve si hay que volver a pintar la ventana."""
+        repintar = False
+        for ev in sin_letras_que_no_llegan(eventos):
+            if self.mando.evento(ev):
+                continue
+            if ev.type == pygame.QUIT:
+                self.activo = False
+            elif ev.type == pygame.KEYDOWN:
+                if sys.platform == "darwin" and ev.mod & pygame.KMOD_GUI:
+                    if ev.key == pygame.K_q:
+                        self.salir()
+                    elif ev.key == pygame.K_v and self.pila and hasattr(self.pila[-1], "texto_tecleado"):
+                        self.evento_tecla(ev)
+                    continue
+                self.evento_tecla(ev)
+            elif ev.type == pygame.TEXTINPUT:
+                self.evento_texto(ev.text)
+            elif ev.type == pygame.KEYUP:
+                self.teclas.discard(ev.key)
+                if self.cfg["teclas"]:
+                    from . import teclado
+                    self.teclas.discard(teclado.traducir(self.cfg, ev.key))
+            elif ev.type in (pygame.WINDOWFOCUSLOST,):
+                self.teclas.clear()
+                self.con_foco = False
+            elif ev.type in (pygame.WINDOWFOCUSGAINED,):
+                self.con_foco = True
+            elif ev.type == pygame.VIDEORESIZE:
+                repintar = True
+        return repintar
 
     def _registrar_error(self):
         registro.excepcion("juego", "El juego se ha cerrado por un error inesperado")

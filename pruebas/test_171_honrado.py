@@ -32,7 +32,8 @@ def _empezar(robot, nivel="suave", **opciones):
                    negocios_mundo=False, apagones=False, retos_semana=False, intereses_banco="generosos",
                    negocios_vida=False, averias_locales=False, desgaste_armas="no", mercado_vivo=False,     # las cuentas de siempre (1.8.5)
                    negocios_vivos=False, ciudad_gente=False, catastrofes=False, sociedad=False, sueno_calidad=False, cronicas=False,
-                   contaminacion=False, historias_generadas=False, condena_por_otro=False, infiltrados=False)     # y las de la 1.8.6 (issues 143 y 144)
+                   contaminacion=False, historias_generadas=False, condena_por_otro=False, infiltrados=False,     # y las de la 1.8.6 (issues 143 y 144)
+                   prestigio_olvido="no", prestigio_tope="cien")     # el prestigio de siempre: hasta 100 y sin olvido (prestigio_vivo.py)
     valores.update(opciones)
     for k, v in valores.items():
         p.cfg[k] = v
@@ -620,6 +621,21 @@ def test_contrato_fijo_turnos_evaluacion_nomina_y_ascenso(robot, monkeypatch):
     assert "Cuentan como turno: jornada de camarero" in m.opciones[1].texto and "Siguiente puesto: encargad[o|a] de local" in m.opciones[3].texto
     assert "Te falta el título de Título de administración y gestión" in m.opciones[3].texto
     _cerrar(robot)
+
+
+def test_sin_contrato_el_menu_lleva_a_la_oficina_de_empleo(robot):
+    """El menú decía dónde se firma, pero no daba cómo llegar: ahora marca la oficina más cercana en el GPS."""
+    p = _empezar(robot)
+    assert not p.j.contrato
+    oficinas = [l for l in p.mundo.lugares.values() if l.tipo == "empleo"]
+    assert oficinas
+    MH.menu_contrato(p)
+    m = robot.app.pila[-1]
+    textos = [o.texto() if callable(o.texto) else o.texto for o in m.opciones]
+    assert any("Buscar trabajo en la oficina de empleo" in t for t in textos)
+    _elegir(robot, "Buscar trabajo en la oficina de empleo")
+    assert p.gps and p.gps["nombre"] in [l.nombre for l in oficinas]
+    assert robot.app.pila[-1] is p
 
 
 def test_faltar_o_hacerlo_mal_trae_avisos_sancion_y_despido(robot, monkeypatch):
@@ -1669,12 +1685,12 @@ def test_una_relacion_sin_contenido_para_adultos_citas_compromiso_convivir_y_bod
     assert "Pedirle que os prometáis" in [o.texto for o in ficha.opciones] and not p.convivencia_activa()
     n = _marca(robot)
     _elegir(robot, "Pedirle que os prometáis")
-    assert not r.get("compromiso") and any(f.replace("{n}", "Lucía") in _desde(robot, n) for f in AJ.lista("frases_compromiso_pronto"))
+    assert not r.get("compromiso") and any(f.replace("{n}", "Lucía Ferrer") in _desde(robot, n) for f in AJ.lista("frases_compromiso_pronto"))
     r.update(afinidad=90, citas=6)
     _elegir(robot, "Pedirle que os prometáis")
     assert r["compromiso"] == "prometidos" and p.hon_estado_pareja() == "prometidos" and j.stats["compromisos"] == 1
     assert p.convivencia_activa()                                             # prometidos, ya podéis vivir juntos, sin la opción para adultos
-    assert "Estáis prometidos" in ficha.opciones[1].texto
+    assert any("Estáis prometidos" in o.texto for o in ficha.opciones[:3]), [o.texto for o in ficha.opciones[:3]]      # tras su estado y «Cómo es» (issue 213)
     n = _marca(robot)
     _elegir(robot, "Casaros", empieza=True)
     assert r["compromiso"] == "prometidos" and f"dentro de {AJ.entero('boda_dias')} días" in _desde(robot, n)
@@ -1692,7 +1708,7 @@ def test_una_relacion_sin_contenido_para_adultos_citas_compromiso_convivir_y_bod
     n = _marca(robot)
     p.hon_casarse(pers)
     assert r["compromiso"] == "casados" and j.stats["bodas"] == 1 and j.dinero == dinero - AJ.entero("boda_precio") and j.ciudadania == prestigio + AJ("boda_prestigio")
-    assert any(f.replace("{n}", "Lucía") in _desde(robot, n) for f in AJ.lista("frases_boda"))
+    assert any(f.replace("{n}", "Lucía Ferrer") in _desde(robot, n) for f in AJ.lista("frases_boda"))
     # la relación sigue viva día a día sin el contenido para adultos (sube el ánimo, y se resiente si la descuidas)
     r["ultimo"] = p.dia - 10
     af = r["afinidad"]
@@ -1811,10 +1827,16 @@ def test_en_un_servidor_en_linea_no_cuenta_lo_que_mueve_dinero_y_lo_dice(robot):
         assert p.hon_antecedente(3, "x") is None and p.hon_antecedentes() == []
         assert p.hon_firma_motivo(_empleo(p, "hosteleria")) == p.hon_bloqueo() and not p.hon_firmar(_empleo(p, "hosteleria"))
         assert p.hon_credito_motivo() == p.hon_bloqueo() and p.hon_credito_maximo() == 0 and not p.hon_pedir_credito(500)
-        assert MH.opciones_negocio(p, l, lambda: None) == [] and MH.opcion_hipoteca(p, p.lugares["piso_centro"], lambda: None) == []
+        ops = MH.opciones_negocio(p, l, lambda: None)
+        assert len(ops) == 1 and ops[0].texto.startswith("Dirección del negocio: no disponible en un servidor")
+        assert MH.opcion_hipoteca(p, p.lugares["piso_centro"], lambda: None) == []
         n = _marca(robot)
         MH.menu_empleos(p, p.lugares["empleo_pb"])
         assert robot.app.pila[-1] is p and "En un servidor en línea no hay contratos fijos" in _desde(robot, n)
+        MH.menu_contrato(p)
+        textos = " ".join(o.texto() if callable(o.texto) else o.texto for o in robot.app.pila[-1].opciones)
+        assert "Buscar trabajo en la oficina de empleo" not in textos      # no lleva a una oficina que allí no tramita contratos
+        assert "En un servidor en línea no hay contratos fijos" in textos
         h = dict(p.hon())
         p.dia_honrado()
         p.t_honrado = 0.0

@@ -3,7 +3,7 @@ escondites del contrabando, la gestión de la discoteca y el sabotaje de las emp
 from .i18n import tr
 from .menus import Menu, Opcion
 from . import imperio as I
-from . import venta_lugares
+from . import menus_contrabando, venta_lugares
 
 
 def _volver_al_juego(p):
@@ -207,6 +207,7 @@ def contrabando(p, l):
             Opcion(tr('Vender {n} cajas').format(n=lote), vender(lote), ayuda=tr("Al precio de hoy, a un comprador de confianza. Dinero en mano y sin justificar.")),
             Opcion(tr("Vender todas las cajas"), vender(10 ** 6), ayuda=tr("Todas al precio de hoy.")),
         ] + p.sis.seguridad.opcion_ampliar("almacen", I.AJ_CON.entero("almacen_tope"), Opcion, lambda: mm.refrescar(False)) \
+            + menus_contrabando.opciones_almacen(p, l, lambda: mm.refrescar(False)) \
             + _blanquear(p, l, I.AJ_CON, como=tr("Haces pasar por ventas del almacén")) + [_como(p)]      # ampliarlo (seguridad_privada.py, 1.8.5)
     mm = _menu_lugar(p, l, ops)
 
@@ -361,8 +362,8 @@ def _moda_txt(p, d):
 def opciones_lugar(p, l, menu):
     """Desde un local de una empresa de la bolsa: sabotear uno de sus camiones o destrozar el local."""
     from . import bolsa as B
-    if not isinstance(menu, Menu) or menu is p or p.imp_motivo() or p.de_servicio():
-        return
+    if not isinstance(menu, Menu) or menu is p or p.imp_motivo() or p.de_servicio() or venta_lugares.es_tuyo(p, l):
+        return                                                   # el tuyo no se sabotea, aunque fuera de una empresa rival
     extra = []
     for e in B.con_camiones_en(l.id):
         extra.append(Opcion(tr('Sabotear un camión de {empresa}').format(empresa=e["nombre"]), _hacer(p, (lambda e=e: p.sabotear_camion(l, e["id"]))),

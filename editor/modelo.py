@@ -286,7 +286,7 @@ class Catalogo:
         if ref == "habilidad":
             return [("conduccion", tr("Conducción")), ("punteria", tr("Puntería")), ("resistencia", tr("Resistencia")), ("pesca", tr("Pesca"))]
         if ref == "vendible":                                    # lo que una tienda puede vender además de comida
-            out = {o["id"]: str(o.get("nombre", o["id"])) for o in b.get("objetos", []) if o.get("id") in ("botiquin", "ganzua", "walkman", "pienso")}
+            out = {o["id"]: str(o.get("nombre", o["id"])) for o in list(b.get("objetos", [])) + list(sec.get("objetos", [])) if o.get("id")}      # la tienda vende cualquier objeto que diga
             for a in list(b.get("armas", [])) + list(sec.get("armas", [])):
                 if a.get("id") and a.get("donde") == "tienda":
                     out[a["id"]] = str(a.get("nombre", a["id"]))
@@ -328,7 +328,12 @@ class Catalogo:
                  "herramienta_taller": ("herramientas_taller", b.get("herramientas_taller", [])), "pieza_taller": ("piezas_taller", b.get("piezas_taller", [])),
                  "categoria_truco": ("categorias_trucos", b.get("categorias_trucos", [])),
                  "categoria_lugar": ("categorias_lugar", b.get("categorias_lugar", [])),
-                 "sala_espectaculo": ("salas_espectaculo", b.get("salas_espectaculo", [])), "personaje": ("personajes", b.get("personajes", []))}
+                 "sala_espectaculo": ("salas_espectaculo", b.get("salas_espectaculo", [])), "personaje": ("personajes", b.get("personajes", [])),
+                 "entorno_naturaleza": ("entornos_naturaleza", b.get("entornos_naturaleza", [])),
+                 "entorno_suceso": ("entornos_suceso", b.get("entornos_suceso", [])),
+                 "plano_constructor": ("planos_constructor", b.get("planos_constructor", [])), "constructora": ("constructoras", b.get("constructoras", [])),
+                 "sueno": ("suenos", b.get("suenos", [])), "peinado": ("peinados", b.get("peinados", [])), "barba": ("barbas", b.get("barbas", [])),
+                 "tatuaje": ("tatuajes", b.get("tatuajes", [])), "zona_tatuaje": ("zonas_tatuaje", b.get("zonas_tatuaje", []))}
         if ref in tabla:
             clave, lista = tabla[ref]
             campo = "titulo" if ref == "mision" else "cura" if ref == "iglesia" else "nombre"

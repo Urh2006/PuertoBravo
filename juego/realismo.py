@@ -164,8 +164,12 @@ class Realismo:
             d["robado"] = True
         if getattr(v, "alquilado", False):
             d["alquilado"] = True
+        if getattr(v, "fianza_taxi", 0):                         # el taxi alquilado con sus llaves: lo que te devuelven (taxi_alquilado.py)
+            d["fianza_taxi"] = int(v.fianza_taxi)
+            d["de_trabajo"] = True
         palmares.a_dict(v, d)                                    # las carreras que ha ganado (issue 158)
         vehiculo_ajustado.a_dict(v, d)                           # lo cambiado con el truco Ajustar tu vehículo
+        ventanillas.a_dict(v, d)                                 # subidas o bajadas, como las dejaste
         return d
 
     def averias_de_dict(self, v, d):
@@ -181,7 +185,14 @@ class Realismo:
                 pass
         v.robado = bool(d.get("robado"))
         v.alquilado = bool(d.get("alquilado"))
+        try:
+            v.fianza_taxi = max(0, int(d.get("fianza_taxi", 0) or 0))
+        except (TypeError, ValueError):
+            v.fianza_taxi = 0
+        if v.fianza_taxi:
+            v.de_trabajo = True
         palmares.de_dict(v, d)
+        ventanillas.de_dict(v, d)
 
     # ------------------------------------------------------------------ normas de tráfico
     def normas_activas(self):

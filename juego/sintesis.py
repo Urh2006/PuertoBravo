@@ -22,8 +22,15 @@ from .sintesis_social import _sonidos_trucos, _sonidos_acustica, _sonidos_ocio_m
 from .sintesis_ocio import _ocio  # noqa: F401
 from .sintesis_carretera import _sonidos_carretera  # noqa: F401
 from .sintesis_suenos import _sonidos_suenos  # noqa: F401
+from .sintesis_rescates import _sonidos_rescates  # noqa: F401
+from .sintesis_entorno import _sonidos_entorno  # noqa: F401
+from .sintesis_casino import _sonidos_casino  # noqa: F401
+from .sintesis_campo import _sonidos_campo  # noqa: F401
+from .sintesis_electricos import _sonidos_electricos  # noqa: F401
+from .sintesis_grada import _sonidos_grada  # noqa: F401
+from .sintesis_prensa import _sonidos_prensa  # noqa: F401
 
-VERSION_CACHE = 70
+VERSION_CACHE = 74
 
 
 def _noqueado():
@@ -1060,6 +1067,13 @@ def generar(semilla=7):
     S.update(_ocio())
     S.update(_sonidos_carretera())                              # las carreteras y los tráileres (issue 156)
     S.update(_sonidos_suenos())                                 # los sueños al dormir y las sustancias que quitan la voluntad
+    S.update(_sonidos_rescates())                               # los rescates graves y la rotativa del informante del periódico
+    S.update(_sonidos_entorno())                                # los sucesos del campo y del mar: animales extraviados, socorro, deriva y abordaje
+    S.update(_sonidos_casino())                                 # la guerra, la escoba, el truco, el bingo y la tragaperras con historia
+    S.update(_sonidos_campo())                                  # Tierra Mansa: la espesura, las dunas, los monos aulladores y los cencerros
+    S.update(_sonidos_electricos())                             # los vehículos eléctricos: la puerta del autobús, los motores y la carga
+    S.update(_sonidos_grada())                                  # la grada del estadio: cada lado, la vuvuzela, lo que se lanza y los altercados
+    S.update(_sonidos_prensa())                                 # el trabajo de periodista y el furgón blindado robado
     return S
 
 

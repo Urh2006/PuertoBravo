@@ -1,5 +1,5 @@
 PUERTO BRAVO: LEY DEL ASFALTO（布拉沃港·沥青法则）
-一款开放世界音频游戏，支持简体中文、西班牙语、英语、越南语、巴西葡萄牙语、俄语和波兰语，完全无障碍。版本 1.8.7。
+一款开放世界音频游戏，支持简体中文、西班牙语、英语、越南语、巴西葡萄牙语、俄语和波兰语，完全无障碍。版本 1.8.8。
 全程靠听觉游玩，可以用键盘，也可以用 Xbox 或 PlayStation 手柄。
 
 开始游戏
@@ -58,3 +58,7 @@ PUERTO BRAVO: LEY DEL ASFALTO（布拉沃港·沥青法则）
 
 系统要求
   Windows 10 或 11，以及立体声耳机。
+
+  在 Mac 上玩？Urh2006 自己维护着一个适用于 macOS 和 VoiceOver 的社区版本，
+  提供 Apple Silicon 和 Intel 的下载：https://github.com/Urh2006/PuertoBravo
+  它不是官方版本。非常感谢这份工作和长期的维护。

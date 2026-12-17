@@ -12,7 +12,7 @@ from . import destinos as D
 from .entidades import Objeto, Persona
 from .menus import Dialogo, Menu, Opcion
 from . import registro, reparto
-from . import calle, contenido, epocas
+from . import calle, contenido, epocas, inicio_personaje
 
 
 KARMA_MAX = 100                  # «karma» de una recompensa: cuánto cambia tu prestigio entre los vecinos, de -100 a 100
@@ -80,6 +80,7 @@ class Misiones:
                 if m["id"] not in hechas and (self.cfg["adultos"] or not m.get("adultos")) and all(r in hechas for r in m.get("requiere", []))
                 and all(any(r in hechas for r in grupo) for grupo in grupos_alguna(m.get("requiere_alguna")))
                 and m.get("lugar") in self.lugares and self.cumple_decision(m) and self.cumple_vida(m) and epocas.vale_aqui(self, m)
+                and inicio_personaje.vale_mision(self, m)
                 and not (self.en_servidor and m["id"] in M.solo_sin_conexion(self.datos, "misiones") and not contenido.permite_ids(self, m["id"]))]
 
     def cumple_decision(self, cosa):
@@ -214,7 +215,7 @@ class Misiones:
             return self.caza_txt()
         disp =[m for m in self.misiones_disponibles() if not m.get("explicacion")]
         if disp:
-            m = disp[0]
+            m = next((x for x in disp if x["id"] == getattr(self, "mision_marcada", None)), disp[0])
             l = self.lugares[m["lugar"]]
             if sugerir:
                 return tr('Deberías pasarte por: {titulo}, en {nombre_lugar}. Abre el móvil con M para marcarla en el GPS.').format(titulo=(m['titulo']), nombre_lugar=(self.nombre_lugar(l)))
@@ -584,7 +585,7 @@ class Misiones:
             self.fijar_gps(v.x, v.y, v.nombre, auto=True, radio=4, callar=True)
         elif tipo == "sigilo" and l:
             self._gps_sigilo(ms, l)
-        elif tipo in ("ir", "entregar", "eliminar") and l:
+        elif tipo in ("ir", "entregar", "eliminar") and l and not self.combate_en_ring(p):
             self.gps_a_lugar(l, auto=True, callar=True)
         elif tipo == "recoger" and ms.get("objeto") is not None and not ms["recogido"]:
             o = ms["objeto"]
@@ -725,8 +726,8 @@ class Misiones:
             v.sirena = self.son("loc_vehiculo", bucle=True, xy=(x, y), ref=5, maxd=70)
             ms["veh"] = v
             self.fijar_gps(x, y, v.nombre, auto=True, radio=4)
-        elif tipo == "eliminar" and l:
-            self.gps_a_lugar(l, auto=True)
+        elif tipo == "eliminar" and l:                           # en un combate del gimnasio el rival está delante: sin GPS que pite
+            self.quitar_gps_auto() if self.combate_en_ring(p) else self.gps_a_lugar(l, auto=True)
             if p.get("ya"):
                 self._generar_enemigos(p, l)
         elif tipo == "recoger":
@@ -1889,9 +1890,10 @@ class Misiones:
     def _sin_persecucion_al_volver(self):
         """Al reintentar una misión fallida, o volver a su punto de control, nadie te busca: ni la persecución de antes,
         ni una llamada a la policía que iba de camino, ni el golpe de antes. Si el paso al que vuelves es huir de la
-        policía, es el propio paso el que la trae, con el nivel que dicen sus datos."""
+        policía, es el propio paso el que la trae, con el nivel que dicen sus datos. Y lo que quedó de la pelea ya no está."""
         self._cuentas_saldadas()
         self.pd_olvidar()
+        self.despejar_escena()
 
     def fallar_mision(self, motivo):
         if self.sis.suenos_noche.interceptar("mision_fallida", motivo):

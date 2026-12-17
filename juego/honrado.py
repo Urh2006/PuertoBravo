@@ -13,7 +13,7 @@ no cuenta nada de lo que mueve dinero.
 from .i18n import tr, tr_servidor
 import random
 
-from . import gente as G
+from . import gente as G, prestigio_vivo
 from .ajustes import Ajustes
 
 NIVELES = ("apagado", "suave", "normal", "exigente")
@@ -1505,13 +1505,13 @@ class Honrado:
             if banda:
                 return banda
         mapa = self.mapas.get(l.mapa) if l is not None else None
-        nombres = G.nombres_bandas(getattr(mapa, "epoca", None) or None) if mapa is not None else G.nombres_bandas()      # las de la época del negocio (1.8.4)
+        nombres = G.nombres_bandas(getattr(mapa, "epoca", None) or None, mapa.id) if mapa is not None else G.nombres_bandas()      # las de la época y la localidad del negocio
         return random.Random(f"{self.j.semilla}-extorsion").choice(nombres) if nombres else tr("una banda")
 
     def _hon_extorsion_dano(self, negocios, banda, frase="frases_extorsion_dano"):
-        if not negocios:
+        l = random.choice(negocios) if negocios else None
+        if l is None or self.sis.mascotas.repele("lugar", l.id):      # un perro que guarda el negocio los espanta (perros_guardia.py)
             return
-        l = random.choice(negocios)
         e = self.hon_emp(l)
         e["dano"] = AJ.entero("extorsion_dano_dias")
         e["rep"] = max(0.0, e["rep"] - 8)
@@ -1655,7 +1655,7 @@ class Honrado:
 
     # ------------------------------------------------------------------ hacer el bien (y las tentaciones)
     def hon_buenas(self):
-        return [b for b in self.datos.get("buenas_acciones", []) if isinstance(b, dict) and b.get("opciones")]
+        return [b for b in self.datos.get("buenas_acciones", []) if isinstance(b, dict) and b.get("opciones") and self.sis.sucesos_entorno.vale_buena(b)]      # solo en sus entornos
 
     def _hon_buena_toca(self):
         """¿Toca cruzarse con algo? A pie, en la calle, sin nada entre manos, y solo de tarde en tarde."""
@@ -1967,7 +1967,7 @@ class Honrado:
         j = self.j
         t = self.hon_tramo()
         nivel = self.hon_nivel()
-        partes = [tr('Cómo te ve la ciudad: {ciudadania_txt}. Prestigio, {int} de 100').format(ciudadania_txt=(self.ciudadania_txt()), int=(int(j.ciudadania)))]
+        partes = [tr('Cómo te ve la ciudad: {ciudadania_txt}. Prestigio, {cifra}').format(ciudadania_txt=self.ciudadania_txt(), cifra=prestigio_vivo.cifra(self))]
         paga = tr("cobras un veinte por ciento más en los trabajos honrados") if t == 3 else tr("cobras un diez por ciento más en los trabajos honrados") if t == 2 else ""
         if paga:
             partes.append(tr("Ganas: ") + paga + (tr(", el banco te da el doble de interés") if t == 3 else ""))

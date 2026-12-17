@@ -4,8 +4,9 @@ Sale de juego/menus_juego.py (issue 102, 1.8.5). menus_juego lo vuelve a importa
 from .i18n import tr
 from .rutas import abrir as abrir_destino
 import os
-from . import ayuda, i18n, packs, rutas
+from . import ayuda, i18n, packs, rutas, sucesos_entorno
 from .menus import Menu, Opcion
+from . import opciones_serie as serie      # si cada opción es nueva, está cambiada o de serie
 from . import ayuda_teclas as _ayuda_teclas
 
 
@@ -39,7 +40,9 @@ def mi_musica(app):
         "Valen archivos mp3, ogg, flac y wav. También puedes pegar carpetas enteras."),
         tr("Tres. Vuelve al juego con Alt y Tabulador. No hace falta cerrarlo ni reiniciarlo."),
         tr("Cuatro. Sube a cualquier vehículo y cambia de emisora, ") + (tr("con la combinación del mando que dice la ayuda, ") if con_mando else tr("con la R, "))
-        + tr("hasta oír Mi música. Dentro de Mi música, la misma tecla pasa a la canción siguiente. Si tienes el reproductor con auriculares, también suena a pie."),
+        + (tr("hasta oír Mi música. Ahí, Alt y el punto pasan a la canción siguiente, y Alt y la coma a la anterior; la R sigue a la emisora siguiente, y Alt R vuelve a la anterior. "
+              "Si tienes el reproductor con auriculares, también suena a pie.") if app.cfg["radio_una_parada"] else
+           tr("hasta oír Mi música. Dentro de Mi música, la misma tecla pasa a la canción siguiente. Si tienes el reproductor con auriculares, también suena a pie.")),
         tr("Tus canciones no salen de tu ordenador: en un servidor en línea nadie las oye, y las actualizaciones del juego no las tocan."),
     ]
     ops = [Opcion(t.rstrip("."), ayuda=tr("Es un paso de la explicación: Intro lo vuelve a leer. La opción que abre la carpeta está después del último paso.")) for t in pasos]               # el menú pone el punto
@@ -266,9 +269,9 @@ def opciones_teclado(app):
             cfg.guardar()
         lista = [Opcion(lambda: tr('Teclas cambiadas: {len}').format(len=(len(teclado.cambios(cfg)))),
                         ayuda=tr("Cuántas funciones tienes ahora con una tecla distinta de la original. Debajo, cada función dice con qué tecla va.")),
-                 Opcion(lambda: tr('Usar también las teclas cambiadas en los menús y los diálogos: {v}').format(v=(tr('sí') if cfg['teclas_menus'] else tr('no'))), ajuste=en_menus,
+                 serie.marcar(app, Opcion(lambda: tr('Usar también las teclas cambiadas en los menús y los diálogos: {v}').format(v=(tr('sí') if cfg['teclas_menus'] else tr('no'))), ajuste=en_menus,
                         ayuda=tr("Con sí, si has puesto el movimiento en otras teclas, los menús también se recorren con ellas. Sirve, por ejemplo, si tu lector de pantalla se queda con las flechas. "
-                              "Al escribir un texto las teclas son siempre las normales. Si te lías, Restablecer las teclas originales lo deja todo como estaba."))]
+                              "Al escribir un texto las teclas son siempre las normales. Si te lías, Restablecer las teclas originales lo deja todo como estaba.")), "teclas_menus")]
         for cid, titulo, que, dentro in teclado.por_categorias():         # en bloques (1.8.5, foro 976): nada de una lista infinita
             lista.append(Opcion(tr('{titulo}: {n} teclas').format(titulo=titulo, n=len(dentro)), bloque(titulo, dentro),
                                 ayuda=que + " " + tr("Intro abre el bloque. Dentro, cada función dice con qué tecla va, y F1 la explica.")))
@@ -459,6 +462,7 @@ def menu_sucesos(app):
         ayuda_ = str(s.get("ayuda") or "") or (tr("Con enemigos: hay que pelear.") if s.get("violento") else tr("Sin enemigos."))
         if s.get("mapas"):
             ayuda_ += " " + tr("Solo sale en algunas localidades.")
+        ayuda_ += " " + sucesos_entorno.ayuda_suceso(s)      # dónde sale, y si vale en un servidor
         return Opcion(lambda: f"{s.get('nombre', s['id'])}: {tr('no') if s['id'] in cfg['sucesos_apagados'] else tr('sí')}", ajuste=aj, ayuda=ayuda_)
     ops = [opcion(s) for s in sucesos] or [Opcion(tr("No hay sucesos callejeros en los datos."))]
     m = Menu(app, tr("Qué sucesos callejeros salen"), ops + [Opcion(tr("Volver"), lambda: app.cerrar(m), ayuda=tr("Vuelve al menú de opciones. También sirve Escape."))],

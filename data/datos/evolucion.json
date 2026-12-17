@@ -94,6 +94,8 @@
       "cuerpo_cerca": 8,
       "aviso_cada": 6,
       "historial": 30,
+      "cargadores_lleva": 3,
+      "recarga_seg": 1.8,
       "tipos": [
         "fuego",
         "cuerpo"
@@ -119,6 +121,13 @@
       ],
       "frases_perdida": [
         "Has perdido lo que llevaba {n}: {cosas}."
+      ],
+      "frases_dar_balas": [
+        "Se lleva del armero {b} balas de {arma}."
+      ],
+      "frases_recarga_armero": [
+        "{n} recarga del armero de la banda: {b} balas de {arma}. En el armero quedan {q}.",
+        "{n}: «¡Me quedo sin balas, tiro del armero!». Coge {b} de {arma}; quedan {q}."
       ]
     }
   ],
@@ -504,6 +513,16 @@
       ],
       "frases_base": [
         "La base de {banda}. Desde fuera se oye que hay gente dentro."
+      ],
+      "traslado_precio": 2000,
+      "traslado_dias": 7,
+      "traslado_resistencia_pct": 50,
+      "frases_traslado": [
+        "Recogéis la caja, las armas y los colchones y os mudáis a {barrio}. La puerta nueva todavía no aguanta como la vieja.",
+        "Una noche de furgonetas y cajas: la sede está ahora en {barrio}. En el barrio de antes ya no os ven."
+      ],
+      "frases_elegida": [
+        "La sede queda en {barrio}: la tienes en el GPS, en Lugares."
       ]
     }
   ],
@@ -678,6 +697,96 @@
       ],
       "frases_gato_esconde": [
         "{gato} no sale a recibirte: lleva días sin que le hagas caso."
+      ],
+      "traslado_precio": 15,
+      "vecino_precio": 20,
+      "vecino_vinculo": 2,
+      "guarda_base": 30,
+      "guarda_por_proteccion": 5,
+      "guarda_por_adiestra": 0.2,
+      "guarda_por_perro": 10,
+      "guarda_max": 95,
+      "guarda_fiero": 1.3,
+      "guarda_ladra": 0.7,
+      "muerde_fuerza": 4,
+      "hiere_pct": 60,
+      "mata_fuerza": 8,
+      "mata_pct": 8,
+      "mata_fiero_pct": 20,
+      "herida_min": 5,
+      "herida_max": 25,
+      "salud_guarda": 30,
+      "guardian_hambre_dia": 30,
+      "hambre_max": 85,
+      "guardian_confianza": 60,
+      "barrio_por_proteccion": 1.5,
+      "sede_por_proteccion": 3,
+      "rastreo_metros": 150,
+      "rastreo_fino": 1.5,
+      "rastreo_herido_salud": 40,
+      "rastreo_perdido_metros": 40,
+      "nombres_vecino": [
+        "la señora Remedios, tu vecina",
+        "el señor Tomás, tu vecino",
+        "Nuria, la vecina del tercero",
+        "Julián, el vecino del bajo"
+      ],
+      "frases_traslado": [
+        "{animal} se muda a {casa}. Ahora vive allí."
+      ],
+      "frases_traslado_solo": [
+        "{animal} vivía en {antes}, que ya no es para ti: l{o} llevas a {casa}, y ahora vive allí."
+      ],
+      "frases_sin_casa_gato": [
+        "{animal} se queda sin casa tuya donde vivir: l{o} cuidan en la protectora hasta que tengas otra."
+      ],
+      "frases_sin_casa_perro": [
+        "{animal} se queda sin casa donde esperarte: vuelve contigo."
+      ],
+      "frases_sin_sitio": [
+        "{animal} ya no tiene nada que guardar en {antes}: espera en la protectora a que le digas adónde va."
+      ],
+      "frases_guarda": [
+        "{animal} se queda guardando {sitio}."
+      ],
+      "frases_guarda_ladra": [
+        "Alguien ha intentado entrar en {sitio}. {animal} ha ladrado tanto que ha salido corriendo."
+      ],
+      "frases_guarda_muerde": [
+        "Alguien ha intentado entrar en {sitio}. {animal} se le ha echado encima y le ha mordido: se ha ido herido."
+      ],
+      "frases_guarda_mata": [
+        "Alguien ha intentado entrar en {sitio}. {animal} le ha atacado y ya no se ha levantado."
+      ],
+      "frases_guarda_falla": [
+        "{animal} ha ladrado en {sitio}, pero no ha podido impedir que entraran."
+      ],
+      "frases_guarda_herido": [
+        "{animal} ha salido herid{o} de la pelea: lléval{o} al veterinario de la protectora."
+      ],
+      "frases_guarda_muere": [
+        "{animal} no ha sobrevivido a la pelea defendiendo {sitio}."
+      ],
+      "frases_barrio_aviso": [
+        "{animal}, que guarda {sitio}, no para de ladrar: tu gente sabe que vienen."
+      ],
+      "frases_guardian_hambre": [
+        "{animal}, que guarda {sitio}, lleva sin comer: necesita que alguien le dé de comer."
+      ],
+      "frases_rastreo": [
+        "{perro} pega el hocico al suelo y tira de ti: {quien}, {donde}. Te marca el camino."
+      ],
+      "frases_rastreo_nada": [
+        "{perro} olfatea a un lado y a otro, pero no encuentra rastro de nadie a quien buscar."
+      ],
+      "frases_vecino": [
+        "{vecino} se ocupará de tus animales: comida, agua y un paseo cada día, también si estás fuera o en prisión."
+      ],
+      "frases_vecino_deja": [
+        "{vecino} deja de cuidar a tus animales: no le ha llegado el pago de hoy."
+      ],
+      "frases_vecino_enfermo": [
+        "{vecino} te escribe: {animal} está mal. Habría que llevarl{o} al veterinario de la protectora."
       ]
     }
   ],
@@ -1723,6 +1832,216 @@
       ],
       "frases_ya_hay": [
         "Ya hay uno preparado en {local}: {evento}."
+      ]
+    }
+  ],
+  "tratos_hampa": [
+    {
+      "id": "general",
+      "topo_precio": 3000,
+      "topo_sueldo": 120,
+      "topo_retraso": 12,
+      "topo_aviso_pct": 85,
+      "topo_espera_dias": 10,
+      "sospecha_persecucion": 6,
+      "sospecha_redada": 14,
+      "sospecha_pregunta": 18,
+      "sospecha_golpe": 25,
+      "sospecha_baja": 3,
+      "sospecha_turno": 45,
+      "turno_dias": 4,
+      "sospecha_investiga": 70,
+      "investiga_dias": 6,
+      "descubierto_pct": 20,
+      "delata_busqueda": 3,
+      "delata_puntos": 4,
+      "retirar_precio": 2500,
+      "desconfiada_pct": 160,
+      "confiada_pct": 60,
+      "abogado_precio": 800,
+      "abogado_subida": 600,
+      "abogado_plazo": 7,
+      "abogado_horas": 2,
+      "abogado_multa_pct": 50,
+      "abogado_libre_pct": 75,
+      "abogado_fianza_pct": 60,
+      "abogado_rebaja": 45,
+      "abogado_absolucion": 20,
+      "exigente_precio_pct": 150,
+      "exigente_plazo": 4,
+      "lavar_comision": 8,
+      "lavar_minimo": 5000,
+      "prestamo_interes": 30,
+      "prestamo_plazo": 10,
+      "favor_min": 3,
+      "favor_max": 7,
+      "favor_plazo": 3,
+      "favor_horas": 4,
+      "favor_busqueda": 2,
+      "favor_busqueda_pct": 50,
+      "favor_animo": 8,
+      "favor_fama": 2,
+      "entregar_lealtad": 15,
+      "traicion_pct": 12,
+      "traicionero_pct": 35,
+      "traicion_busqueda": 3,
+      "traicion_puntos": 3,
+      "venganza_salud": 30,
+      "venganza_euros": 3000,
+      "cobro_salud": 20,
+      "veto_dias": 15,
+      "golpe_espera": 7,
+      "golpe_horas": 2,
+      "golpe_sigilo_pct": 40,
+      "golpe_fuerza_pct": 55,
+      "golpe_por_miembro": 6,
+      "golpe_miembros_max": 5,
+      "golpe_topo_pct": 25,
+      "golpe_fuerza_busqueda": 3,
+      "golpe_fallo_busqueda": 4,
+      "golpe_puntos": 6,
+      "furgon_pct": 45,
+      "furgon_busqueda": 4,
+      "duenos_casino": [
+        "casino=Octavio Belmonte|h"
+      ],
+      "lavar_cantidades": [
+        "5000",
+        "15000",
+        "40000"
+      ],
+      "prestamo_cantidades": [
+        "5000",
+        "15000",
+        "40000"
+      ],
+      "frases_topo_captar": [
+        "Un café en un bar lejos del centro. {n}, con años de servicio y más deudas que sueldo, coge el sobre: «Te aviso de lo que oiga. Pero no me quemes».",
+        "{n} lleva doce años en la comisaría y ninguno ascendiendo. Cuenta los billetes debajo de la mesa: «Desde hoy tienes un amigo dentro»."
+      ],
+      "frases_topo_espera": [
+        "Después de lo de tu último contacto, nadie de dentro quiere ni oír tu nombre. Vuelve a intentarlo el {dia}."
+      ],
+      "frases_topo_persecucion": [
+        "Te vibra el móvil. {n}: «Retraso la salida de la patrulla. Tienes unos segundos, aprovéchalos».",
+        "Un mensaje de {n}: «He mandado a los de la zona al otro lado. Corre».",
+        "{n} te escribe desde dentro: «Les he dado mal la dirección. No te quedes ahí»."
+      ],
+      "frases_topo_redada": [
+        "Tu contacto en comisaría, {n}, te avisa la noche antes: redada en {lugar}. Cuando llega la policía, no encuentra nada.",
+        "«Mañana entran en {lugar}», te dice {n} por teléfono. Vacías todo a tiempo y la redada se queda en nada."
+      ],
+      "frases_topo_infiltrado": [
+        "{n} baja la voz: «En tu gente hay uno que habla con nosotros: {nombre}». Lo que hagas con eso, es cosa tuya."
+      ],
+      "frases_topo_sin_infiltrado": [
+        "{n} lo ha mirado: «Nadie de los tuyos habla con nosotros. De momento»."
+      ],
+      "frases_topo_turno": [
+        "{n} te escribe: «Me han cambiado de turno. Hacen preguntas. Unos días no puedo hacer nada»."
+      ],
+      "frases_topo_investiga": [
+        "{n} te llama con la voz rota: «Asuntos internos me investiga. Si me cogen, no sé lo que voy a decir». Decide en el móvil, en Tratos sucios: retirarlo ya o arriesgarte."
+      ],
+      "frases_topo_cerrada": [
+        "{n} respira por fin: asuntos internos cierra la investigación sin encontrar nada. Pero ahora lo miran de lado."
+      ],
+      "frases_topo_delata": [
+        "Han descubierto a {n}. Para salvarse, cuenta a asuntos internos todo lo que sabe de ti. La policía te busca."
+      ],
+      "frases_topo_retirar": [
+        "{n} recoge sus cosas, pide la baja y se va de la ciudad con lo que le has dado. Nadie le preguntará nada."
+      ],
+      "frases_topo_dejar": [
+        "Le dices a {n} que se acabó. Se queda callado un momento y cuelga. Mejor así."
+      ],
+      "frases_topo_sin_sueldo": [
+        "Esta vez no hay sobre para {n}. Deja de contestar a tus mensajes: has perdido a tu contacto en la comisaría."
+      ],
+      "frases_abogado_contratar": [
+        "{abogado} acepta llevar los asuntos de la banda: «Llámame si te detienen. Y paga a tiempo»."
+      ],
+      "frases_abogado_comisaria": [
+        "Al poco llega {abogado} a la comisaría, con su maletín y prisa. Sales en {horas} horas y la multa se queda en {multa} euros. Su minuta, {minuta}: págala antes del {dia}, en el móvil, en Tratos sucios."
+      ],
+      "frases_abogado_guardia_libre": [
+        "{abogado} habla un momento a solas con el juez. Sales en libertad esa misma mañana, sin fianza. El juicio: el {dia} a las {hora}, en {juzgado}. Su minuta, {minuta}: págala antes del {plazo}."
+      ],
+      "frases_abogado_guardia_fianza": [
+        "{abogado} discute la fianza y la deja en {fianza}. Su minuta, {minuta}: págala antes del {plazo}."
+      ],
+      "frases_abogado_moroso": [
+        "{abogado} no te coge el teléfono. Le debes {euros} desde el {dia}, y hasta que no se los pagues no mueve un dedo por ti."
+      ],
+      "frases_abogado_pagar": [
+        "Transfieres {euros} a {abogado}. «Así me gusta. Ya sabes dónde estoy»."
+      ],
+      "frases_abogado_despedir": [
+        "Le dices a {abogado} que la banda ya no necesita sus servicios. Se encoge de hombros: «Volverás»."
+      ],
+      "frases_casino_entrada": [
+        "Un guardia te lleva por una puerta sin cartel hasta el despacho de arriba. Moqueta gruesa, el ruido de la sala amortiguado y {quien}, que no se levanta: «Siéntate. Aquí todo tiene un precio, y lo cobro yo»."
+      ],
+      "frases_casino_veto": [
+        "El guardia ni te deja pasar: «No quiere verte hasta el {dia}»."
+      ],
+      "frases_casino_lavar": [
+        "{quien} manda que te cambien {euros} en fichas y te los devuelvan como premio, con su papel. Se queda {comision}. «Esto es un favor, y los favores se devuelven»."
+      ],
+      "frases_casino_prestamo": [
+        "{quien} desliza un maletín por la mesa: {euros}. «Me devuelves {deuda} antes del {dia}. Y me deberás un favor»."
+      ],
+      "frases_casino_devolver": [
+        "Dejas {euros} sobre la mesa de {quien}. Los cuenta despacio. «Estamos en paz. Con el dinero»."
+      ],
+      "frases_casino_cobradores": [
+        "Dos hombres de {quien} te esperan en el portal. Te vacían la cartera y la cuenta, {euros}, y te dejan un recuerdo en las costillas."
+      ],
+      "frases_casino_favor": [
+        "Te llama {quien}: «Ha llegado la hora de devolverme el favor. Necesito que {trabajo}. Tienes hasta el {dia}». Decide en el móvil, en Tratos sucios."
+      ],
+      "trabajos_favor": [
+        "le des un susto al dueño de un bar que no quiere pagar",
+        "quemes el coche de un periodista que hace demasiadas preguntas",
+        "saques del puerto un contenedor que no existe",
+        "hagas desaparecer los libros de cuentas de un socio",
+        "convenzas a una testigo de que no vio nada"
+      ],
+      "frases_casino_trabajo": [
+        "Haces lo que te pide. No es algo de lo que vayas a hablar nunca. A {quien} le basta: el favor está pagado."
+      ],
+      "frases_casino_entregar": [
+        "Le das a {quien} el nombre de {nombre}. Esa noche no vuelve a casa. Los demás de la banda se miran y no dicen nada."
+      ],
+      "frases_casino_negarte": [
+        "Le dices a {quien} que no. Al otro lado del teléfono hay un silencio largo: «Muy bien. Tú sabrás»."
+      ],
+      "frases_venganza_chivatazo": [
+        "{quien} se cobra la negativa: una llamada anónima a la policía con tu nombre y lo que has hecho."
+      ],
+      "frases_venganza_matones": [
+        "{quien} se cobra la negativa: te esperan a la salida y te dan una paliza que no olvidarás."
+      ],
+      "frases_venganza_deuda": [
+        "{quien} se cobra la negativa: ahora le debes {euros} más, y sus hombres saben dónde vives."
+      ],
+      "frases_casino_traicion": [
+        "Te la ha jugado: {quien} ha vendido tu nombre a la policía para quedar bien con ella. Te buscan."
+      ],
+      "frases_golpe_sigilo_ok": [
+        "Entráis de madrugada por la puerta de los garajes. En el almacén, cajas con números; las tuyas acaban en una bolsa y luego en el fuego. Nadie se entera hasta el cambio de turno."
+      ],
+      "frases_golpe_fuerza_ok": [
+        "Entráis a cara tapada, con gritos y armas. Mientras los tuyos cubren el pasillo, vacías los estantes de tus pruebas. Al salir, las sirenas ya suenan."
+      ],
+      "frases_golpe_mal": [
+        "Salta una alarma antes de llegar al almacén. Salís corriendo con las manos vacías y toda la comisaría detrás."
+      ],
+      "frases_furgon_ok": [
+        "Cortáis el paso al furgón en una calle estrecha. Abrís las puertas de atrás y os lleváis las cajas de tu causa. Hay disparos y sirenas por todas partes."
+      ],
+      "frases_furgon_mal": [
+        "El furgón da marcha atrás y pide refuerzos antes de que lleguéis. Las pruebas siguen camino del juzgado, y ahora hay una más."
       ]
     }
   ],
@@ -3006,6 +3325,290 @@
           "bote": true
         }
       ]
+    },
+    {
+      "id": "capitan_brea",
+      "nombre": "El tesoro del capitán Brea",
+      "modo": "historia",
+      "apuestas": [
+        2,
+        10,
+        25
+      ],
+      "dobles": 2,
+      "sitios": [
+        "casino",
+        "recreativo"
+      ],
+      "desc": "Tres rodillos con historia de piratas. Tres iguales pagan y dos iguales doblan; cada trozo de mapa que sale hace avanzar la historia, y al juntar cuatro se cuenta un capítulo, con su premio.",
+      "pista": "trozos de mapa",
+      "pasos": 4,
+      "prologo": "Dicen en el puerto que el capitán Brea, el pirata más temido de esta costa, escondió su tesoro antes de que lo ahorcaran. Su mapa se rompió en mil trozos, y los trozos andan perdidos por las tabernas. Hoy has encontrado el primero en el fondo de una jarra.",
+      "simbolos": [
+        {
+          "id": "ancla",
+          "nombre": "ancla",
+          "peso": 30,
+          "paga": 4
+        },
+        {
+          "id": "loro",
+          "nombre": "loro",
+          "peso": 24,
+          "paga": 8
+        },
+        {
+          "id": "catalejo",
+          "nombre": "catalejo",
+          "peso": 18,
+          "paga": 15
+        },
+        {
+          "id": "sable",
+          "nombre": "sable",
+          "peso": 12,
+          "paga": 30
+        },
+        {
+          "id": "calavera",
+          "nombre": "calavera",
+          "peso": 6,
+          "paga": 80
+        },
+        {
+          "id": "mapa",
+          "nombre": "trozo de mapa",
+          "peso": 12,
+          "paga": 0,
+          "avanza": true
+        }
+      ],
+      "cofres": [
+        "el cofre de madera",
+        "el cofre de hierro",
+        "el cofre forrado de terciopelo"
+      ],
+      "capitulos": [
+        {
+          "titulo": "El mapa roto",
+          "bonus": "cofres",
+          "premios": [
+            "3",
+            "6",
+            "15"
+          ],
+          "texto": "Juntas los trozos sobre la mesa de la taberna. Las líneas dibujan la costa, una cruz junto a la Cueva de las Gaviotas y una frase en la esquina: «Quien llegue, que no se fíe del agua». El tabernero te mira de reojo y saca tres cofrecillos que guardaba el viejo Brea: «Uno es tuyo, elige»."
+        },
+        {
+          "titulo": "La Cueva de las Gaviotas",
+          "bonus": "giros",
+          "giros": 6,
+          "multiplica": 2,
+          "texto": "Entras en la cueva con la marea baja. El agua te llega a las rodillas y las gaviotas chillan sobre tu cabeza. En la pared, a la luz de la linterna, alguien grabó una brújula que apunta mar adentro. Cada paso que das suena a monedas bajo tus pies: ¡giros gratis!"
+        },
+        {
+          "titulo": "El barco hundido",
+          "bonus": "cofres",
+          "premios": [
+            "5",
+            "10",
+            "30"
+          ],
+          "texto": "Un pescador te lleva en su barca hasta donde apunta la brújula. Bajo el agua, entre las algas, asoma el casco del Gaviota Negra, el barco de Brea. Bajas aguantando el aire y en la bodega te esperan tres arcones cerrados. Solo te da tiempo a abrir uno."
+        }
+      ],
+      "final": "En el último arcón, envuelta en una bandera negra, está la carta del capitán: «A quien encuentre esto: el tesoro nunca fue el oro, sino el camino. Pero por si acaso, ahí tienes el oro». Debajo de la carta brillan cientos de monedas.",
+      "premio_final": 60
+    },
+    {
+      "id": "noche_faro",
+      "nombre": "La noche del faro",
+      "modo": "historia",
+      "apuestas": [
+        1,
+        5,
+        20
+      ],
+      "dobles": 2,
+      "sitios": [
+        "casino",
+        "bar",
+        "taberna"
+      ],
+      "desc": "Tres rodillos con una historia de misterio. Tres iguales pagan y dos iguales doblan; cada pista que sale hace avanzar la historia, y al juntar tres se cuenta un capítulo, con su premio.",
+      "pista": "pistas",
+      "pasos": 3,
+      "prologo": "Una noche de temporal, el faro de Punta Brava se apagó, y Clotilde, la farera, no volvió a aparecer. Nadie en el pueblo quiere hablar de ello. Tú sí quieres saber qué pasó.",
+      "simbolos": [
+        {
+          "id": "farol",
+          "nombre": "farol",
+          "peso": 30,
+          "paga": 3
+        },
+        {
+          "id": "gaviota",
+          "nombre": "gaviota",
+          "peso": 26,
+          "paga": 6
+        },
+        {
+          "id": "reloj",
+          "nombre": "reloj de bolsillo",
+          "peso": 18,
+          "paga": 12
+        },
+        {
+          "id": "llave",
+          "nombre": "llave oxidada",
+          "peso": 12,
+          "paga": 25
+        },
+        {
+          "id": "ojo",
+          "nombre": "ojo del faro",
+          "peso": 6,
+          "paga": 70
+        },
+        {
+          "id": "pista",
+          "nombre": "pista",
+          "peso": 14,
+          "paga": 0,
+          "avanza": true
+        }
+      ],
+      "cofres": [
+        "la puerta de la izquierda",
+        "la puerta del centro",
+        "la puerta de la derecha"
+      ],
+      "capitulos": [
+        {
+          "titulo": "La última anotación",
+          "bonus": "cofres",
+          "premios": [
+            "2",
+            "5",
+            "12"
+          ],
+          "texto": "En el cuaderno del faro, la última línea está escrita con prisa: «Luces en el agua a las tres. No son barcos. Bajo a mirar». La escalera de caracol baja hasta tres puertas que nunca habías visto."
+        },
+        {
+          "titulo": "Las luces en el agua",
+          "bonus": "giros",
+          "giros": 5,
+          "multiplica": 3,
+          "texto": "A las tres en punto, desde la roca, ves las luces: son farolillos atados a boyas, marcando un camino entre los arrecifes. Alguien usa el faro apagado para pasar mercancía sin que lo vea nadie. Contienes la respiración y cuentas cada luz que pasa."
+        },
+        {
+          "titulo": "La farera",
+          "bonus": "cofres",
+          "premios": [
+            "4",
+            "8",
+            "25"
+          ],
+          "texto": "Sigues el camino de luces hasta una cala escondida. Allí está Clotilde, viva, cuidando de los farolillos. «No me fui», te dice, «me escondí. Vieron lo que no debían ver, y yo con ellos». Te señala tres cajas: «Lo que dejaron atrás. Coge una y no digas que me has visto»."
+        }
+      ],
+      "final": "Al amanecer el faro vuelve a encenderse. En el pueblo dicen que fue el viento. Tú sabes que fue Clotilde, y que esa noche los contrabandistas encontraron el paso cerrado para siempre.",
+      "premio_final": 40
+    },
+    {
+      "id": "fiebre_filon",
+      "nombre": "La fiebre del filón",
+      "modo": "historia",
+      "apuestas": [
+        5,
+        20,
+        50
+      ],
+      "dobles": 2,
+      "sitios": [
+        "casino",
+        "recreativo",
+        "feria"
+      ],
+      "desc": "Tres rodillos con una historia de mineros. Tres iguales pagan y dos iguales doblan; cada veta que sale hace avanzar la historia, y al juntar cinco se cuenta un capítulo, con su premio.",
+      "pista": "vetas",
+      "pasos": 5,
+      "prologo": "En los montes de Monteferro corre la voz: alguien ha visto brillar oro en la mina vieja, la que cerraron hace cuarenta años. Coges un pico, una lámpara y te unes a la cuadrilla de Asun la Barrenera.",
+      "simbolos": [
+        {
+          "id": "pico",
+          "nombre": "pico",
+          "peso": 30,
+          "paga": 4
+        },
+        {
+          "id": "lampara",
+          "nombre": "lámpara",
+          "peso": 24,
+          "paga": 7
+        },
+        {
+          "id": "vagoneta",
+          "nombre": "vagoneta",
+          "peso": 18,
+          "paga": 14
+        },
+        {
+          "id": "dinamita",
+          "nombre": "dinamita",
+          "peso": 12,
+          "paga": 28
+        },
+        {
+          "id": "pepita",
+          "nombre": "pepita de oro",
+          "peso": 6,
+          "paga": 90
+        },
+        {
+          "id": "veta",
+          "nombre": "veta",
+          "peso": 14,
+          "paga": 0,
+          "avanza": true
+        }
+      ],
+      "cofres": [
+        "la galería norte",
+        "el pozo viejo",
+        "la galería del río"
+      ],
+      "capitulos": [
+        {
+          "titulo": "La galería tapiada",
+          "bonus": "cofres",
+          "premios": [
+            "3",
+            "6",
+            "14"
+          ],
+          "texto": "Asun golpea la pared con el mango del pico y suena hueca. Detrás hay una galería que no sale en ningún plano. «De aquí salen tres caminos», dice, «y no nos da la lámpara para los tres. Elige»."
+        },
+        {
+          "titulo": "El derrumbe",
+          "bonus": "giros",
+          "giros": 7,
+          "multiplica": 2,
+          "texto": "Un crujido, polvo, y la salida se cierra a vuestra espalda. La cuadrilla cava sin parar, turnándose el pico, mientras Asun canta para que nadie se desanime. Con cada palada aparece algo que brilla."
+        },
+        {
+          "titulo": "El filón",
+          "bonus": "cofres",
+          "premios": [
+            "6",
+            "12",
+            "35"
+          ],
+          "texto": "Al otro lado del derrumbe, la lámpara ilumina una pared entera surcada de oro. Asun se queda callada un buen rato. «Cuarenta años», susurra, «y estaba aquí». Hay que sacarlo por uno de los tres pozos antes de que vuelva a temblar el monte."
+        }
+      ],
+      "final": "Salís a la luz con las vagonetas cargadas. La cuadrilla reparte a partes iguales, como manda la costumbre de la mina, y esa noche en Monteferro no queda una botella sin abrir.",
+      "premio_final": 80
     }
   ],
   "oficios_jugados": [
@@ -11235,6 +11838,423 @@
     {
       "id": "contrabando",
       "precio": true
+    }
+  ],
+  "coaliciones_bandas": [
+    {
+      "id": "general",
+      "minimo_barrios": 6,
+      "barrios_tramo": 10,
+      "bandas_tramo": 3,
+      "prob_base": 25,
+      "prob_por_barrio": 3,
+      "prob_max": 85,
+      "raras_pct": 50,
+      "frecuentes_pct": 160,
+      "gran_bandas": 3,
+      "oleadas_gran": 1,
+      "llamada_extra": 4,
+      "sede_minimo_barrios": 8,
+      "sede_prob": 35,
+      "sede_fuerza_pct": 45,
+      "sede_enemigos": 2,
+      "frases_coalicion": [
+        "No es una banda: {bandas} se han aliado contra ti. Mandas en {barrios} barrios y eso les ha puesto de acuerdo. Es un asalto a gran escala: esta vez, al llamar a los tuyos, acuden más de los que suelen caber.",
+        "Una coalición: {bandas} van juntas a por lo tuyo. Con {barrios} barrios eres demasiado grande para ellas solas. Llama a tu gente: en un asalto así acuden más que de costumbre."
+      ],
+      "frases_llamada": [
+        "Es un asalto a gran escala: vienen también los que estaban con otras tareas."
+      ]
+    }
+  ],
+  "asociacion_bandas": [
+    {
+      "id": "general",
+      "inscripcion": 4000,
+      "cuota_mensual": 1200,
+      "cuota_anual": 12000,
+      "dias_mes": 30,
+      "dias_anio": 360,
+      "gracia_dias": 5,
+      "minimo_barrios": 1,
+      "fama_inscripcion": 3,
+      "respeto_inscripcion": 8,
+      "veto_dias": 30,
+      "congreso_cada": 7,
+      "congreso_hora": 21,
+      "congreso_horas": 3,
+      "congreso_dura": 2,
+      "faltas_subida": 2,
+      "subida_pct": 25,
+      "cuota_max_pct": 200,
+      "acuerdo_base": 45,
+      "acuerdo_respeto": 0.4,
+      "acuerdo_por_barrio": 1.5,
+      "acuerdo_fondo": 10,
+      "acuerdo_min": 5,
+      "acuerdo_max": 95,
+      "tregua_dias": 10,
+      "no_agresion_dias": 14,
+      "no_agresion_dificil": 15,
+      "reparto_dias": 21,
+      "reparto_dificil": 5,
+      "reparto_proteccion_pct": 20,
+      "romper_respeto": 20,
+      "romper_multa": 4000,
+      "romper_fama": 4,
+      "fondo_dias_mil": 10,
+      "fondo_retraso": 10,
+      "fondo_registro_pct": 50,
+      "escandalo_pct": 2,
+      "escandalo_busqueda": 2,
+      "escandalo_multa": 3000,
+      "escandalo_prestigio": 6,
+      "nombre": [
+        "La Mesa del Rompeolas"
+      ],
+      "lugares": [
+        "taberna_puerto"
+      ],
+      "aportes_fondo": [
+        "1000",
+        "3000",
+        "8000"
+      ],
+      "frases_entrada": [
+        "Por una puerta del fondo de {lugar} se baja a la trastienda: una mesa larga, humo, una silla para cada banda y un libro de actas. Aquí se reúne {asociacion}."
+      ],
+      "frases_inscripcion": [
+        "Firmas en el libro de {asociacion} y pagas {euros}. Desde hoy, {banda} se sienta a la mesa con las demás. La cuota está pagada hasta el {dia}."
+      ],
+      "frases_cuota": [
+        "{asociacion} cobra la cuota: {euros}. Pagada hasta el {dia}."
+      ],
+      "frases_impago": [
+        "{asociacion} te reclama la cuota, {euros}, y no hay con qué pagarla. Si no la pagas antes del {dia}, te echan."
+      ],
+      "frases_expulsion": [
+        "{asociacion} te ha echado por no pagar. Las demás bandas te respetan menos, y no te dejarán volver hasta el {dia}."
+      ],
+      "frases_baja": [
+        "Te das de baja de {asociacion}. Te despiden sin una palabra; los acuerdos que tenías se acaban."
+      ],
+      "frases_congreso_hoy": [
+        "Hoy a las {hora} hay congreso de {asociacion} en {lugar}."
+      ],
+      "frases_congreso": [
+        "Empieza el congreso. Los jefes de cada banda se sientan alrededor de la mesa y alguien cierra la puerta con llave. Se lee el acta del último y se abre el turno de propuestas.",
+        "Golpe de mazo: empieza el congreso. Nadie lleva armas a la vista, pero todo el mundo sabe quién las lleva. Turno de propuestas."
+      ],
+      "frases_acuerdo_si": [
+        "Votan a mano alzada y sale adelante: {acuerdo}, hasta el {dia}."
+      ],
+      "frases_acuerdo_no": [
+        "Se miran entre ellos y lo rechazan: {acuerdo} no sale. Otra vez será."
+      ],
+      "frases_escuchar": [
+        "Escuchas sin proponer nada. Se habla de precios, de un chivato y de quién debe qué a quién. Te ven en tu silla, y eso cuenta."
+      ],
+      "frases_sin_ti": [
+        "{asociacion} se ha reunido sin ti otra vez y ha acordado subirte la cuota: no ir también se paga."
+      ],
+      "frases_rompes": [
+        "Has roto el acuerdo de {asociacion}: {acuerdo}. Te multan con {euros}, y las demás bandas te miran de otra manera."
+      ],
+      "frases_fondo": [
+        "Dejas {euros} en el fondo común de {asociacion}. Hasta el {dia}, la policía mira un poco para otro lado."
+      ],
+      "frases_fondo_ayuda": [
+        "Alguien pagado por el fondo de la asociación retrasa la primera patrulla. Tienes unos segundos de más."
+      ],
+      "frases_escandalo": [
+        "Sale a la luz el fondo de sobornos de {asociacion}: la policía va a por las bandas que pagaban. Te buscan, te multan con {euros} y tu nombre sale en los periódicos."
+      ]
+    }
+  ],
+  "prestigio_vivo": [
+    {
+      "id": "general",
+      "escala": 50,
+      "gracia_dias": 3,
+      "olvido_dia": 1,
+      "olvido_sobre_pct": 2,
+      "lento": 0.5,
+      "normal": 1,
+      "rapido": 2,
+      "suelo": 20,
+      "referente": 150,
+      "frases_olvido": [
+        "Hace días que no haces nada por los vecinos, y se van olvidando de lo bueno que hiciste. Cualquier buena obra lo para."
+      ],
+      "frases_sobre": [
+        "Has pasado de 100 de prestigio: eres un ejemplo en el barrio. Las buenas obras siguen contando, aunque cada punto más cuesta más."
+      ]
+    }
+  ],
+  "cronicas_causas": [
+    {
+      "id": "general",
+      "riesgo_dia": 0.5,
+      "latencia_dias": 10,
+      "sintoma_cada": 3,
+      "aviso_nivel": 0.4,
+      "edad_desde": 45,
+      "edad_hasta": 80,
+      "peso_alto": 70,
+      "forma_baja": 20,
+      "estres_alto": 60,
+      "excesos_tope": 10,
+      "excesos_olvido_pct": 3,
+      "heridas_tope": 5,
+      "heridas_olvido_pct": 2,
+      "aire_desde": 50,
+      "frases_sintoma": [
+        "{sintoma} Algo no va bien: quizá deberías ir al médico."
+      ],
+      "frases_medico_cronica": [
+        "El médico te escucha con calma y lo ve claro: {enf}. Necesitas su medicación cada semana; la tienes en la farmacia."
+      ],
+      "frases_medico_sospecha": [
+        "El médico no te ve nada urgente, pero algo no le acaba de cuadrar. Te aconseja un chequeo completo en el hospital."
+      ],
+      "frases_sigue": [
+        "Sigues con {enf}. Con tu medicación de cada semana lo llevas bien; sin ella, se nota."
+      ],
+      "frases_aviso": [
+        "Estás bien, pero hay algo que vigilar: {consejo}"
+      ],
+      "frases_error": [
+        "Repasan tu historial: lo de {enf} de un chequeo anterior fue un error. No tienes nada crónico y ya no necesitas esa medicación."
+      ],
+      "consejo_edad": [
+        "los años no perdonan; un chequeo de vez en cuando."
+      ],
+      "consejo_peso": [
+        "te sobran unos kilos, y eso acaba en la tensión o el azúcar."
+      ],
+      "consejo_sedentario": [
+        "te mueves muy poco: andar, nadar o el gimnasio te vendrían bien."
+      ],
+      "consejo_estres": [
+        "vas muy estresado; descansa, o acabarás con la tensión alta."
+      ],
+      "consejo_alcohol": [
+        "te pasas a menudo con el alcohol."
+      ],
+      "consejo_drogas": [
+        "lo que tomas te está pasando factura."
+      ],
+      "consejo_heridas": [
+        "tantas heridas graves te van a dejar secuelas."
+      ],
+      "consejo_aire": [
+        "el aire de la ciudad está muy sucio y te carga los pulmones."
+      ]
+    }
+  ],
+  "enfermedades_cronicas": [
+    {
+      "id": "tension",
+      "nombre": "la tensión alta",
+      "sintoma": "Te late la cabeza y notas el pulso en las sienes.",
+      "factores": {
+        "edad": 1.0,
+        "peso": 0.8,
+        "estres": 1.0,
+        "alcohol": 0.8,
+        "sedentario": 0.5,
+        "drogas": 0.5
+      }
+    },
+    {
+      "id": "azucar",
+      "nombre": "el azúcar alto",
+      "sintoma": "Tienes sed a todas horas y te notas sin fuerzas.",
+      "factores": {
+        "edad": 0.8,
+        "peso": 1.2,
+        "sedentario": 0.8,
+        "alcohol": 0.4
+      }
+    },
+    {
+      "id": "asma",
+      "nombre": "asma",
+      "sintoma": "Te falta el aire al menor esfuerzo y te silba el pecho al respirar.",
+      "factores": {
+        "aire": 1.2,
+        "drogas": 0.6,
+        "edad": 0.2
+      }
+    },
+    {
+      "id": "espalda",
+      "nombre": "el dolor de espalda crónico",
+      "sintoma": "La espalda te da un latigazo al agacharte y no te deja en paz.",
+      "factores": {
+        "heridas": 1.2,
+        "peso": 0.5,
+        "edad": 0.4,
+        "sedentario": 0.3
+      }
+    }
+  ],
+  "instituto": [
+    {
+      "id": "general",
+      "manana_desde": 7,
+      "entrada": 9,
+      "recoger_desde": 14,
+      "salida": 15,
+      "despertar_minutos": 20,
+      "despertar_cuidado": 12,
+      "despertar_carino": 2,
+      "va_cuidado": 8,
+      "va_solo_pct": 85,
+      "novillos_cuidado": 6,
+      "novillos_carino": 2,
+      "estudios_va": 0.6,
+      "estudios_novillos": 2,
+      "valores_novillos": 0.5,
+      "recoger_minutos": 30,
+      "recoger_carino": 4,
+      "notas_dia": 4,
+      "notas_buenas": 7,
+      "notas_aprobado": 5,
+      "notas_carino": 3,
+      "notas_animo": 3,
+      "notas_azar": 1,
+      "permiso_desde": 17,
+      "permiso_hasta": 21,
+      "permiso_pct": 35,
+      "permiso_finde_pct": 70,
+      "vuelta_min": 21,
+      "vuelta_max": 23,
+      "si_carino": 4,
+      "si_confianza": 2,
+      "pronto_carino": 1,
+      "recoge_carino": 3,
+      "no_carino": 5,
+      "no_confianza": 2,
+      "tarde_pct": 20,
+      "tarde_cuidado": 6,
+      "tarde_carino": 2,
+      "rebelde_pct": 25,
+      "escapa_cuidado": 10,
+      "escapa_carino": 6,
+      "escapa_confianza": 4,
+      "escapa_valores": 2,
+      "olvido_carino": 6,
+      "vuelta_cuidado": 3,
+      "rebeldes_veces": 2,
+      "tranquilos_veces": 0.5,
+      "frases_aviso_manana": [
+        "Son las {hora}: {n} tiene instituto. Despiértal{lo} desde su menú, en casa, o tendrá que ir sol{o}... si le apetece."
+      ],
+      "frases_despertar": [
+        "Llamas tres veces a la puerta de {n}. Sale despeinad{o}, desayuna de pie y se va al instituto con la mochila a medio cerrar.",
+        "Subes la persiana del cuarto de {n}. Un gruñido, cinco minutos más y, al final, sale corriendo hacia el instituto."
+      ],
+      "frases_va_solo": [
+        "{n} se ha ido sol{o} al instituto."
+      ],
+      "frases_novillos": [
+        "Del instituto llaman: {n} no ha ido hoy a clase."
+      ],
+      "frases_vuelve": [
+        "{n} vuelve del instituto, deja la mochila en la entrada y se encierra en su cuarto."
+      ],
+      "frases_recoger": [
+        "Esperas a {n} en la puerta del instituto. Delante de sus amigos hace como que no te conoce, pero por el camino te lo cuenta todo."
+      ],
+      "frases_notas_buenas": [
+        "Llegan las notas de {n}: un {nota}, {nombre}. Te las enseña sin decir nada, pero se le nota orgullos{o}."
+      ],
+      "frases_notas_aprobado": [
+        "Llegan las notas de {n}: un {nota}, {nombre}. Aprueba, sin más."
+      ],
+      "frases_notas_malas": [
+        "Llegan las notas de {n}: un {nota}, {nombre}. Te las da mirando al suelo. Ayudarle con los deberes y que no falte a clase se notará."
+      ],
+      "notas_nombres": [
+        "0=muy deficiente",
+        "3=insuficiente",
+        "5=suficiente",
+        "6=bien",
+        "7=notable",
+        "9=sobresaliente"
+      ],
+      "frases_pide": [
+        "{n} asoma la cabeza: «¿Puedo salir esta noche con mis amigos? Vuelvo a las {hora}, de verdad».",
+        "{n} se te acerca con su mejor cara: «Han quedado todos. ¿Me dejas salir? A las {hora} estoy en casa»."
+      ],
+      "frases_pide_movil": [
+        "{n} te escribe al móvil: «¿Puedo salir esta noche con mis amigos? Vuelvo a las {hora}»."
+      ],
+      "frases_si": [
+        "«¡Gracias!». {n} sale por la puerta antes de que te lo pienses mejor."
+      ],
+      "frases_pronto": [
+        "{n} protesta por la hora, pero acepta: «Vale, a las {hora}»."
+      ],
+      "frases_recoge": [
+        "{n} pone los ojos en blanco: «¿Tienes que venir tú?». Pero acepta: le recoges a las {hora}."
+      ],
+      "frases_no": [
+        "{n} se encierra en su cuarto dando un portazo.",
+        "«¡Nunca me dejas hacer nada!». {n} se va a su cuarto y pone la música muy alta."
+      ],
+      "frases_escapa": [
+        "Vas a su cuarto y está vacío, con la ventana abierta: {n} se ha ido igualmente."
+      ],
+      "frases_vuelve_hora": [
+        "Se abre la puerta a las {hora} en punto: {n} vuelve a casa, cansad{o} y content{o}."
+      ],
+      "frases_vuelve_tarde": [
+        "{n} llega a las {hora}, una hora tarde y con el móvil sin batería. Ni una disculpa."
+      ],
+      "frases_vuelve_escapada": [
+        "A las {hora} oyes la ventana: {n} vuelve a escondidas. Habrá que hablar."
+      ],
+      "frases_recordar_recoge": [
+        "Son las {hora}: tienes que ir a recoger a {n}. Desde su menú, estés donde estés."
+      ],
+      "frases_recogido": [
+        "Recoges a {n} donde quedasteis. Se despide de sus amigos y, de vuelta, te cuenta más de lo que esperabas."
+      ],
+      "frases_recoge_olvido": [
+        "{n} te ha esperado y al final vuelve sol{o} y enfadad{o}: nadie fue a recogerl{lo}."
+      ]
+    }
+  ],
+  "aficiones_material": [
+    {
+      "id": "guitarra",
+      "aficion": "guitarra",
+      "objeto": "guitarra",
+      "gasta": false,
+      "sonido": "flamenco_palmas"
+    },
+    {
+      "id": "fotografia",
+      "aficion": "fotografía",
+      "objeto": "camara_fotos",
+      "gasta": false,
+      "sonido": "camara_foto"
+    },
+    {
+      "id": "pintura",
+      "aficion": "pintura",
+      "objeto": "pinturas",
+      "gasta": true,
+      "sonido": ""
+    },
+    {
+      "id": "jardineria",
+      "aficion": "jardinería",
+      "objeto": "semillas",
+      "gasta": true,
+      "sonido": ""
     }
   ]
 }

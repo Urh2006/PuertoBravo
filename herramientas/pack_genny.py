@@ -754,6 +754,8 @@ r("agua_limpia", [sfx("splash", size=0.2, seed=31), seq("glass", "C6:0.08 E6:0.0
 r("ceder_llaves", [sfx("keys", dur=0.5, shakes=2, seed=61), sfx("applause", size=0.2, dur=1.4, seed=3, at=0.6)])
 r("cliente_contento", [seq("marimba", "G4:0.1 D5:0.3", vel=0.7)])
 r("cliente_enfadado", [sfx("grunt", voice="male", kind="effort", seed=22), sfx("sweep_down", start=300, end=120, dur=0.35, wave="saw", gain=0.3, fx=[lp(800)])])
+r("cliente_impaciente", [sfx("knock", count=4, surface="wood", force=0.5, seed=350), sfx("knock", count=4, surface="wood", force=0.6, seed=351, at=0.42),
+                         sfx("breath", kind="out", dur=0.35, at=0.85, gain=0.6)], dur=1.25)      # tamborilea en el mostrador y resopla
 r("firma_divorcio", [sfx("noise", dur=0.9, color="white", gain=0.4, fx=[bp(4000, 2.0), trem(9.0, 0.7)]), sfx("stamp", seed=21, at=1.1), sfx("stamp", seed=22, at=1.6)])
 r("separacion_maleta", [sfx("zipper", direction="down", dur=0.6, seed=61), sfx("footfall", surface="wood", steps=3, pace=0.35, weight=0.6, seed=61, at=0.7),
                         sfx("door", at=2.0), drum("kick", tune=55, at=2.0, gain=0.5)])
@@ -1396,6 +1398,152 @@ r("voluntad_vuelve", [sfx("breath", kind="in", dur=0.6, seed=250, gain=1.0),
                       sfx("sweep_up", start=120, end=700, dur=1.0, at=0.2, gain=0.6, fx=[{"type": "sweep", "kind": "lowpass", "start": 300, "end": 6000}]),
                       nota("glass_pad", "C5 E5 G5", 0.9, at=0.9, vel=0.5, gain=0.5), sfx("breath", kind="out", dur=0.6, seed=251, at=1.2, gain=0.5)],
   fx=[rev(0.2, 0.5)], dur=1.8)
+
+# ================================================================== los rescates graves y la rotativa del informante
+# La voz bajo los escombros llega apagada (muffle) y golpea una piedra; el quejido grave es el gemido largo, casi sin aire.
+r("rescate_atrapado", [sfx("scream", voice="male", fear=0.3, dur=0.55, vowel="a", seed=261), sfx("scream", voice="male", fear=0.45, dur=0.6, vowel="a", seed=262, at=1.25),
+                       sfx("knock", count=2, surface="wood", force=0.5, seed=263, at=0.8, gain=0.6),
+                       drum("rainstick", dur=1.0, density=60, seed=264, at=1.3, gain=0.25, fx=[lp(2500)])], fx=[muf(0.85)], dur=2.4)
+r("rescate_atrapada", [sfx("scream", voice="female", fear=0.3, dur=0.55, vowel="a", seed=265), sfx("scream", voice="female", fear=0.45, dur=0.6, vowel="a", seed=266, at=1.25),
+                       sfx("knock", count=2, surface="wood", force=0.5, seed=267, at=0.8, gain=0.6),
+                       drum("rainstick", dur=1.0, density=60, seed=268, at=1.3, gain=0.25, fx=[lp(2500)])], fx=[muf(0.85)], dur=2.4)
+r("quejido_debil", [sfx("grunt", voice="male", kind="death", seed=269, fx=[lp(1400), trem(5.0, 0.35)]),
+                    sfx("breath", kind="out", dur=0.6, seed=270, at=1.4, gain=0.5, fx=[trem(11.0, 0.5)])], dur=2.3)
+r("quejido_debil_mujer", [sfx("grunt", voice="female", kind="death", seed=271, fx=[lp(2600), trem(6.5, 0.3)]),
+                          sfx("breath", kind="in", dur=0.5, seed=272, at=1.5, gain=0.45, fx=[trem(9.0, 0.5)])], dur=2.3)
+r("fuga_gas", [sfx("noise", dur=1.5, color="white", gain=0.8, fx=[hp(2500), trem(17.0, 0.15), fade(0.08, 0.15)]),
+               sfx("tone", freq=5200, dur=1.5, wave="sine", gain=0.06, fx=[fade(0.1, 0.2)]),
+               sfx("noise", dur=1.5, color="pink", gain=0.25, fx=[bp(1200, 0.8), fade(0.08, 0.15)])], dur=1.5)
+r("chispas_cable", [sfx("forcefield", dur=1.3, seed=273, gain=0.35, fx=[fade(0.02, 0.2)]),
+                    sfx("zap", dur=0.18, freq=50, at=0.05), sfx("zap", dur=0.1, freq=60, at=0.5, gain=0.7), sfx("zap", dur=0.22, freq=50, at=0.85),
+                    sfx("click", tone=6000, at=0.08, gain=0.5), sfx("click", tone=5000, at=0.55, gain=0.4), sfx("click", tone=7000, at=0.9, gain=0.5)], dur=1.3)
+r("estructura_cruje", [sfx("creak", dur=2.2, pitch=0.22, seed=274), sfx("creak", dur=1.4, pitch=0.4, seed=275, at=0.6, gain=0.5),
+                       sfx("thunder", dur=2.4, gain=0.4, fx=[lp(200)]), sfx("hit", dur=0.25, tone=70, crunch=0.8, at=1.55, gain=0.4),
+                       drum("rainstick", dur=0.8, density=90, seed=276, at=1.6, gain=0.3, fx=[lp(3000)])], dur=2.4)
+_rot = [0.0, 0.32, 0.6, 0.84, 1.05, 1.23, 1.39, 1.53, 1.66, 1.78, 1.9, 2.02]          # los rodillos cogen velocidad
+r("rotativa", [drum("kick", tune=58, decay=0.12, at=t, gain=0.8) for t in _rot] + [sfx("click", tone=3500, at=t + 0.06, gain=0.35) for t in _rot]
+  + [sfx("noise", dur=2.0, color="pink", at=0.2, gain=0.25, fx=[bp(3500, 0.7), fade(1.2, 0.1)]), sfx("paper", action="turn", seed=277, at=2.2)], dur=2.6)
+
+# ================================================================== el casino y los bares: la guerra, la escoba, el truco, el bingo y la tragaperras con historia
+r("mesa_guerra", [sfx("card", action="flip", seed=280), sfx("card", action="flip", seed=281, at=0.03),
+                  rep(drum("snare", at=0.22, gain=0.35, fx=[hp(800)]), 16, 0.035), drum("rimshot", at=0.8), drum("tom", at=0.8, gain=0.7)], dur=1.0)
+r("mesa_escoba", [sfx("whoosh", dur=0.42, low=1800, high=8000, direction="down", gain=0.4), rep(sfx("card", action="deal", seed=282, gain=0.5), 3, 0.12),
+                  seq("glockenspiel", "C6:0.09 E6:0.09 G6:0.3", at=0.52, vel=0.7)], dur=1.0)
+r("truco_canto", [drum("cajon", stroke="bass"), drum("slapstick", gain=0.5), seq("brass", "[G4,B4,D5]:0.13 [C5,E5,G5]:0.35", at=0.13, vel=0.9, gain=0.7)], dur=0.7)
+r("bingo_bola", [sfx("ball_roll", dur=0.62, speed=0.9, seed=283, gain=0.4), rep(drum("shaker", decay=0.06, gain=0.4), 7, 0.08),
+                 sfx("bounce", ball="ping", bounces=3, seed=284, at=0.66)], dur=1.0)
+r("bingo_tienes", [seq("marimba", "E5:0.17 B5:0.3", vel=0.6)], dur=0.5)
+r("bingo_premio", [sfx("applause", size=0.4, dur=1.5, seed=285), seq("glockenspiel", "G6:0.1 B6:0.1 D7:0.1 G7:0.5", at=0.1, vel=0.6, gain=0.5)], dur=1.5)
+r("tragaperras_pista", [nota("glockenspiel", "E7", 0.2, vel=0.7), seq("warm_pad", "[A3,C4,D#4,F#4]:0.5", at=0.07, vel=0.6, gain=0.6)], dur=0.6)
+r("tragaperras_capitulo", [seq("chip", "G4:0.12 C5:0.12 E5:0.12 G5:0.36 E5:0.12 G5:0.16 [C5,E5,G5,C6]:0.9", vel=0.7),
+                           sfx("magic", dur=0.8, density=10, freq="C7", at=1.05, gain=0.4)], dur=2.0)
+r("tragaperras_cofre", [sfx("click", tone=2500), sfx("creak", dur=0.4, pitch=1.3, seed=286, at=0.05, gain=0.7),
+                        sfx("knock", count=1, surface="wood", force=0.6, seed=287, at=0.47), sfx("coins", count=8, surface="wood", seed=288, at=0.55, gain=0.6)], dur=1.0)
+
+# ================================================================== Tierra Mansa: la espesura, las dunas, los monos aulladores y los cencerros
+r("amb_tm_selva", [sfx("birds", dur=14.3, species="song", seed=289, gain=0.35), sfx("birds", dur=14.3, species="trill", seed=290, gain=0.2),
+                   sfx("crickets", dur=14.3, count=6, freq=4500, seed=291, gain=0.2),
+                   sfx("rain", dur=14.3, intensity=0.25, seed=292, gain=0.35, fx=[trem(0.07, 0.95)]),
+                   sfx("growl", dur=2.5, size=1.0, seed=293, at=7.0, gain=0.15, fx=LEJOS),
+                   rep(sfx("water_drip", pitch=1.6, seed=294, gain=0.15), 8, 1.7)], dur=14.0, loop=0.3, mono=False)
+r("amb_tm_dunas", [sfx("wind_howl", dur=12.3, gust=0.5, seed=295), sfx("noise", dur=12.3, color="white", gain=0.12, fx=[hp(4000), trem(0.25, 0.8)]),
+                   sfx("tone", freq=96, dur=4.0, wave="saw", at=5.5, gain=0.2, fx=[lp(400), trem(7.0, 0.3), fade(1.5, 1.5)])], dur=12.0, loop=0.3, mono=False)
+r("tm_mono_aullador", [sfx("growl", dur=2.6, size=1.0, seed=296), sfx("growl", dur=2.8, size=0.9, seed=297, at=0.5, gain=0.8),
+                       sfx("growl", dur=2.4, size=1.0, seed=298, at=1.1, gain=0.9), sfx("growl", dur=2.0, size=0.8, seed=299, at=1.9, gain=0.6)],
+  fx=[lp(1400), rev(0.35, 0.8)], dur=4.0)
+r("tm_cencerro", [rep(drum("agogo", bell="low", gain=0.6), 5, 0.52), rep(drum("cowbell", at=0.22, gain=0.35), 4, 0.61),
+                  rep(drum("agogo", bell="high", at=0.4, gain=0.3), 4, 0.57), sfx("footfall", surface="grass", steps=4, pace=0.6, weight=0.9, seed=300, gain=0.3)],
+  fx=[rev(0.1, 0.5)], dur=2.6)
+
+# ================================================================== los vehículos eléctricos: la puerta del autobús, los motores y la carga
+r("puerta_autobus_abrir", [sfx("air_brake", dur=0.6, seed=301), sfx("noise", dur=0.7, color="pink", at=0.12, gain=0.2, fx=[bp(500, 1.0), trem(23.0, 0.3)]),
+                           sfx("door", at=0.88), sfx("door", at=0.95, gain=0.5), sfx("noise", dur=0.45, color="white", at=1.0, gain=0.15, fx=[hp(2500), fade(0.02, 0.3)])], dur=1.5)
+r("puerta_autobus_cerrar", [sfx("beep", freq=1750, dur=0.16, wave="square", gain=0.5, fx=[lp(5000)]),
+                            sfx("noise", dur=0.75, color="white", at=0.25, gain=0.35, fx=[hp(1800), fade(0.03, 0.2)]),
+                            drum("stomp", at=1.0, fx=[lp(600)]), sfx("door", at=1.02, gain=0.4)], dur=1.5)
+r("motor_coche_electrico", [sfx("tone", freq=560, dur=2.4, wave="sine", gain=0.5), sfx("tone", freq=1120, dur=2.4, wave="sine", gain=0.12),
+                            sfx("tone", freq=3150, dur=2.4, wave="sine", gain=0.04), sfx("tire_roll", dur=2.4, speed=0.4, seed=302, gain=0.5)], dur=2.0, loop=0.3)
+r("motor_autobus_electrico", [sfx("tram", dur=2.9, speed=0.3, seed=303, gain=0.6), sfx("tone", freq=180, dur=2.9, wave="saw", gain=0.3, fx=[lp(900)]),
+                              sfx("tire_roll", dur=2.9, speed=0.3, seed=304, gain=0.5), sfx("noise", dur=2.9, color="pink", gain=0.06, fx=[bp(1500, 1.0), trem(0.4, 0.9)])],
+  dur=2.5, loop=0.3)
+r("carga_electrica", [sfx("switch", state="on", seed=305), sfx("click", tone=2300, at=0.045), sfx("beep", freq=1320, dur=0.1, at=0.25, gain=0.5),
+                      sfx("beep", freq=1760, dur=0.1, at=0.37, gain=0.5), sfx("forcefield", dur=1.0, seed=306, at=0.5, gain=0.4, fx=[lp(2500), fade(0.25, 0.3)])], dur=1.5)
+
+# ================================================================== la grada del estadio: cada lado, la vuvuzela y las broncas
+# El fallo del Atlético es un «uuuh» de coro que cae (lo malo baja); el del rival, la grada que suelta el aire y pita; el gol
+# del rival, un murmullo apagado con los visitantes lejos (muf); la tarjeta al rival, «fue-ra» con palmas.
+r("estadio_ocasion_propia", [sfx("crowd", mood="cheer", size=1.0, dur=1.0, lang="es", seed=281, gain=0.5, fx=[fade(0.3, 0.3)]),
+                             seq("choir", "E4:0.5 C4:0.6 A3:1.0", vel=0.6, vowel="u", gain=0.8, fx=[fade(0.2, 0.5)]),
+                             drum("clap", at=1.9, gain=0.35), drum("clap", at=2.05, gain=0.35), drum("clap", at=2.2, gain=0.35)], fx=[rev(0.3, 0.9)], dur=2.6)
+r("estadio_ocasion_rival", [sfx("crowd", mood="murmur", size=1.0, dur=0.6, lang="es", seed=282, gain=0.6),
+                            sfx("noise", dur=1.4, color="pink", at=0.55, gain=0.6, fx=[bp(900, 0.6), fade(0.02, 1.0)]),
+                            sfx("applause", size=0.4, dur=1.4, seed=283, at=0.9, gain=0.4)]
+  + [nota("whistle", n, 0.35, at=t, vel=0.7, gain=0.25) for n, t in (("C7", 1.0), ("A6", 1.3), ("B6", 1.6))], fx=[rev(0.3, 0.9)], dur=2.3)
+r("estadio_gol_rival", [sfx("crowd", mood="murmur", size=1.0, dur=3.0, lang="es", seed=284, gain=0.5, fx=[lp(900), fade(0.0, 0.8)]),
+                        sfx("crowd", mood="cheer", size=0.3, dur=2.6, lang="es", seed=285, at=0.4, gain=0.35, fx=[muf(0.8)])]
+  + [drum("taiko", tune=60, at=t, gain=0.25, fx=[muf(0.8)]) for t in (0.8, 1.25, 1.7, 2.15)], fx=[rev(0.3, 0.9)], dur=3.2)
+r("estadio_tarjeta_rival", [voz("fue ra", lang="es", voice="male", rate=0.8, at=0.15, gain=0.6), voz("fue ra", lang="es", voice="female", rate=0.8, at=0.17, gain=0.4),
+                            voz("fue ra", lang="es", voice="male", rate=0.8, at=1.05, gain=0.6), voz("fue ra", lang="es", voice="female", rate=0.8, at=1.07, gain=0.4),
+                            sfx("crowd", mood="cheer", size=0.8, dur=2.4, lang="es", seed=286, gain=0.25)]
+  + [drum("clap", at=0.15 + 0.3 * k, gain=0.4) for k in range(8)], fx=[rev(0.3, 0.9)], dur=2.6)
+r("vuvuzela", [nota("kazoo", "C4", 1.5, vel=1.0, gain=0.7, fx=[vib(5.5, 0.15), trem(3.0, 0.15)]), nota("trumpet", "C4", 1.5, vel=1.0, gain=0.5, mute=0.6)], dur=1.6)
+r("estadio_lanzamiento", [sfx("whoosh", dur=0.55, low=500, high=3500, direction="down", gain=0.6), sfx("hit", dur=0.2, tone=90, crunch=0.2, at=0.62, gain=0.7, fx=[lp(800)]),
+                          sfx("crowd", mood="boo", size=0.7, dur=1.6, lang="es", seed=287, at=0.75, gain=0.45)]
+  + [nota("whistle", n, 0.3, at=t, vel=0.7, gain=0.2) for n, t in (("B6", 1.0), ("C7", 1.4))], fx=[rev(0.25, 0.8)], dur=2.4)
+r("estadio_altercado", [sfx("scream", voice="male", fear=0.2, dur=0.5, vowel="e", seed=288, gain=0.6), sfx("scream", voice="male", fear=0.35, dur=0.55, vowel="a", seed=289, at=0.5, gain=0.6),
+                        sfx("scream", voice="female", fear=0.3, dur=0.45, vowel="e", seed=290, at=1.4, gain=0.45),
+                        sfx("punch", dur=0.2, at=0.55, gain=0.7), sfx("punch", dur=0.2, at=1.15, gain=0.6), sfx("hit", dur=0.25, tone=140, crunch=0.6, at=1.7, gain=0.5),
+                        sfx("crowd", mood="murmur", size=0.8, dur=2.6, lang="es", seed=291, gain=0.35)], fx=[rev(0.25, 0.8)], dur=2.8)
+
+# ================================================================== los sucesos del campo y del mar
+# Los animales extraviados (genny no tiene oveja, gallina, caballo ni cerdo: se hacen con voces de otros, cambiadas de tono
+# y con el temblor de cada uno) y lo que suena en el mar: la radio que pide socorro, el silbato del náufrago, el casco a la
+# deriva y los garfios del abordaje.
+def tono(semitonos):
+    return {"type": "pitch", "semitones": semitonos}
+
+
+r("oveja", [sfx("moo", dur=0.75, pitch=1.3, seed=310, fx=[tono(14), trem(7.5, 0.5)]),
+            sfx("moo", dur=0.85, pitch=1.25, seed=311, at=1.05, fx=[tono(13), trem(7.5, 0.5)])], dur=2.0)
+r("gallina", [sfx("quack", quacks=4, seed=312, fx=[tono(6), bp(1500, 0.7)]),
+              sfx("quack", quacks=1, seed=313, at=1.0, fx=[tono(9), vib(6.0, 0.6), bp(1700, 0.7)])], dur=1.9)
+r("caballo_relincho", [sfx("scream", voice="child", fear=1.0, dur=1.2, vowel="e", seed=314, fx=[vib(18.0, 0.9), lp(5000)]),
+                       sfx("sniff", count=2, seed=315, at=1.6, fx=[tono(-5)])], dur=2.3)
+r("cerdo", [sfx("grunt", voice="male", kind="effort", seed=316, fx=[tono(-6), trem(35.0, 0.4)]),
+            sfx("grunt", voice="male", kind="effort", seed=317, at=0.42, fx=[tono(-4), trem(35.0, 0.4)]),
+            sfx("grunt", voice="male", kind="pain", seed=318, at=0.8, fx=[tono(-7), trem(30.0, 0.4)]),
+            sfx("sniff", count=2, seed=319, at=1.1, gain=0.5, fx=[tono(-8)])], dur=1.5)
+r("mar_socorro", [sfx("static", dur=2.2, color="pink", gain=0.25, fx=[bp(1800, 0.6)]), sfx("click", tone=4000),
+                  sfx("alarm", freq=1300, freq2=2200, rate=3.7, dur=1.7, wave="square", at=0.15, gain=0.5, fx=[bp(1800, 0.8)]),
+                  sfx("click", tone=3500, at=2.1, gain=0.7)], dur=2.2)
+r("naufrago_silbato", [sfx("police_whistle", blasts=3, dur=0.38, seed=320, gain=0.8, fx=[lp(6000)]),
+                       sfx("waves", dur=2.2, size=0.2, period=2.0, seed=321, gain=0.35)], dur=2.2)
+r("barco_deriva", [sfx("creak", dur=0.9, pitch=0.3, seed=322, at=0.1), sfx("creak", dur=1.0, pitch=0.42, seed=323, at=1.3, gain=0.8),
+                   sfx("knock", count=1, surface="wood", force=0.5, seed=324, at=0.7, gain=0.6), sfx("knock", count=2, surface="wood", force=0.4, seed=325, at=1.9, gain=0.5),
+                   sfx("waves", dur=2.6, size=0.3, period=2.4, seed=326, gain=0.5)], dur=2.6)
+r("abordaje", [sfx("knock", count=1, surface="metal", force=1.0, seed=327), sfx("knock", count=1, surface="metal", force=0.9, seed=328, at=0.38),
+               sfx("creak", dur=0.3, pitch=1.6, seed=329, at=0.8, gain=0.5), sfx("creak", dur=0.3, pitch=1.8, seed=330, at=1.05, gain=0.5),
+               sfx("hit", dur=0.2, tone=80, crunch=0.6, at=1.45)], dur=2.0)
+
+# ================================================================== el trabajo de periodista y el furgón blindado robado
+# La redacción es gente y teclados con un teléfono al fondo; el tecleo de la crónica, largo, con la barra y el punto y aparte;
+# la grabadora, su botón, la cinta y una voz. La radial chilla y muerde en bucle; la caja cede con metal y bisagras; la tinta, petardo y spray.
+_tec = [0.0, 0.1, 0.19, 0.3, 0.4, 0.72, 0.8, 0.9, 1.0, 1.1, 1.18, 1.5, 1.6, 1.7, 1.78, 1.9]
+r("pr_redaccion", [sfx("crowd", mood="murmur", size=0.35, dur=3.2, lang="es", seed=307, gain=0.6)]
+  + [sfx("keyboard", seed=308 + i, at=0.2 + t, gain=0.35) for i, t in enumerate(_tec[:10])]
+  + [sfx("phone_ring", dur=0.9, pattern="single", seed=320, at=0.9, gain=0.2, fx=LEJOS), sfx("paper", action="turn", seed=321, at=1.6, gain=0.3)], dur=3.2)
+r("pr_teclear", [sfx("keyboard", seed=322 + i, at=t, gain=0.8) for i, t in enumerate(_tec)]
+  + [sfx("keyboard", key="space", seed=340, at=0.55), sfx("keyboard", key="space", seed=341, at=1.32), sfx("keyboard", key="enter", seed=342, at=2.15)], dur=2.4)
+r("pr_entrevista", [sfx("switch", state="on", seed=343), sfx("noise", dur=1.8, color="white", at=0.08, gain=0.05, fx=[hp(3000), fade(0.05, 0.1)]),
+                    sfx("crowd", mood="murmur", size=0.02, dur=1.4, lang="es", seed=344, at=0.3, gain=0.8, fx=[bp(1200, 0.7)]),
+                    sfx("switch", state="off", seed=345, at=1.9, gain=0.6)], dur=2.0)
+r("fb_radial", [sfx("engine", rpm=180, dur=2.4, gain=0.4, fx=[lp(3000)]), sfx("noise", dur=2.4, color="white", gain=0.6, fx=[hp(2500), trem(1.8, 0.4)]),
+                sfx("tone", freq=3400, dur=2.4, wave="sine", gain=0.12, fx=[vib(1.8, 0.1)]),
+                rep(sfx("click", tone=9000, gain=0.25), 30, 0.07)], dur=2.0, loop=0.2)
+r("fb_abrir", [sfx("hit", dur=0.4, tone=140, crunch=0.6), sfx("cell_door", size=0.9, seed=346, at=0.5, gain=0.8),
+               sfx("creak", dur=1.1, pitch=0.9, seed=347, at=0.8, gain=0.6), sfx("hit", dur=0.5, tone=95, crunch=0.3, at=1.95, gain=0.9)], dur=2.6)
+r("fb_tinta", [sfx("pop", freq=300), sfx("spray", dur=1.2, shake=0.2, seed=348, at=0.03, gain=0.6),
+               rep(sfx("water_drip", pitch=1.2, seed=349, gain=0.25), 6, 0.2)], dur=1.8)
 
 # ================================================================== colas recortadas
 # El eco y la reverberación alargan algunos sonidos mucho más que el original del juego: se cortan donde la cola baja

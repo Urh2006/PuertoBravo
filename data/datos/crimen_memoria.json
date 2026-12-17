@@ -678,6 +678,60 @@
       ]
     },
     {
+      "id": "rescate_heroico",
+      "nombre": "un rescate",
+      "grande": false,
+      "pruebas": [],
+      "vigilancia": 0,
+      "rumor": true,
+      "familia": false,
+      "frases_fiel": [
+        "Dicen que {tu} sacó a {n} personas de entre los escombros en {donde}."
+      ],
+      "frases_exagera": [
+        "Dicen que {tu} entró sin casco en {donde} y sacó a {n} con sus propias manos, con todo cayéndose encima."
+      ],
+      "frases_suaviza": [
+        "En {donde} hubo un rescate, y dicen que {tu} echó una mano a los bomberos."
+      ]
+    },
+    {
+      "id": "inocente_liberado",
+      "nombre": "una persona inocente que sale de la cárcel",
+      "grande": false,
+      "pruebas": [],
+      "vigilancia": 0,
+      "rumor": true,
+      "familia": false,
+      "frases_fiel": [
+        "Dicen que {tu} ha sacado de la cárcel a alguien de {donde} que llevaba años preso por algo que no hizo."
+      ],
+      "frases_exagera": [
+        "Dicen que {tu} no ha perdido un juicio en su vida y que vacía las cárceles de inocentes."
+      ],
+      "frases_suaviza": [
+        "Ha salido de la cárcel alguien de {donde}. Dicen que tuvo un buen abogado, y suerte."
+      ]
+    },
+    {
+      "id": "verdad_publicada",
+      "nombre": "una exclusiva en el periódico",
+      "grande": false,
+      "pruebas": [],
+      "vigilancia": 0,
+      "rumor": true,
+      "familia": false,
+      "frases_fiel": [
+        "Dicen que lo que ha salido hoy en el periódico lo destapó {tu}. Que es quien saca la verdad."
+      ],
+      "frases_exagera": [
+        "Dicen que {tu} tiene a medio Ayuntamiento temblando: cada semana saca a uno en portada."
+      ],
+      "frases_suaviza": [
+        "Algo ha salido en el periódico, y dicen que {tu} tuvo que ver. A saber qué gana con ello."
+      ]
+    },
+    {
       "id": "robo_casa",
       "nombre": "un robo en una casa",
       "grande": false,
@@ -1007,6 +1061,7 @@
       "camuflado_max": 70,
       "camuflado_ve": 60,
       "camuflado_dura": 300,
+      "camuflado_agentes": 2,
       "niveles": [
         "La policía no se fija en ti.",
         "Hay quien empieza a fijarse en ti.",
@@ -1021,12 +1076,18 @@
         "Coche camuflado de la policía, con el motor al ralentí",
         "Coche aparcado con el motor al ralentí y dos agentes de paisano dentro"
       ],
+      "nombre_paisano": [
+        "Agente de paisano"
+      ],
       "frases_sube": [
         "Notas que te miran más de la cuenta: {nivel}"
       ],
       "frases_camuflado": [
         "Hay un coche aparcado con el motor al ralentí y dos personas dentro que no se bajan. Huele a policía.",
         "Un coche sin distintivos lleva rato parado cerca, con el motor encendido. Te están mirando."
+      ],
+      "frases_camuflado_forcejeo": [
+        "Al tocar la puerta del coche camuflado, los dos ocupantes se bajan con la placa en alto: «¡Policía! Aparta las manos de ese coche.»"
       ],
       "frases_soborno_ok": [
         "El sobre llega a quien tiene que llegar. Durante un tiempo, miran a otro lado."

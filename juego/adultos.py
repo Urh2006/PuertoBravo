@@ -10,7 +10,9 @@ from .i18n import tr
 import math
 import random
 
+from . import gente as G
 from . import mundo as M
+from . import vida_protagonista as VP
 from .ajustes import Ajustes
 
 CAPACIDAD = 100         # unidades de mercancía que caben en la mochila
@@ -44,7 +46,12 @@ def reparar_contacto(r):
     texto, o un diccionario sin identificador. Los datos rotos se quitan, pero el nombre que se pueda leer se queda en la
     relación, para que se la siga nombrando por su nombre y no por su identificador (Adultos.nombre_social)."""
     c = r.get("contacto")
-    if c is None or (isinstance(c, dict) and c.get("id")):
+    if isinstance(c, dict) and c.get("id"):
+        if c.get("perfil") and G.solo_nombre(c.get("nombre")):          # de Brava Cita, de antes de los apellidos: el de su perfil
+            pf = next((x for x in VP.PERFILES if x.get("id") == c["perfil"]), {})
+            c["nombre"] = G.con_apellido(c["nombre"], pf.get("apellido"), "perfil:{}".format(c["perfil"]))
+        return
+    if c is None:
         return
     nombre = c.get("nombre") if isinstance(c, dict) else c if isinstance(c, str) else ""
     r.pop("contacto")
@@ -64,8 +71,9 @@ class Adultos:
             if contactos:
                 datos = list(datos) + contactos
             m = getattr(self.j, "mente", None)
-            fuera = m.get("relevados") if isinstance(m, dict) else None
-            if fuera:                                             # quien siguió tu historia al morir eres tú: ya no está aparte (vida_sigue.py, 1.8.4)
+            fuera = set(m.get("relevados") or ()) if isinstance(m, dict) else set()      # quien siguió tu historia al morir eres tú (vida_sigue.py)
+            fuera |= set(self.j.agresion_social.muertos)          # y quien murió a tus manos ya no está (agresion_social.py)
+            if fuera:
                 return [x for x in datos if x.get("id") not in fuera]
         return datos
 
@@ -442,12 +450,14 @@ class Adultos:
                 partes.append(tr("No vivís juntos."))
             partes.append(self.fam_ia_txt(pid))                  # los hijos, el embarazo o la adopción (familia.py)
             partes.append(tr('Cómo os va ahora: {txt}.').format(txt=self.afinidad_txt(r)))
+            partes.append(self.sis.pareja_altibajos.ia_txt(pid))   # la racha en que estáis (pareja_altibajos.py)
+            partes.append(self.sis.pareja_banda.ia_txt(pid))       # si está en tu banda (pareja_banda.py)
         elif r.get("estado") == "ex":
             partes.append(tr('{yo} fue tu pareja, pero lo dejasteis.').format(yo=yo) +
                           (" " + tr('Rompisteis {hace}.').format(hace=hace(r["ruptura_dia"])) if r.get("ruptura_dia") is not None else ""))
         else:
             partes.append(tr('{yo} es alguien que conoces de tu vida: {txt}.').format(yo=yo, txt=self.afinidad_txt(r)))
-        return " ".join(partes)
+        return " ".join(x for x in partes if x)
 
     def hielo_ex(self, r):
         """Cuántos días le quedan a la expareja de resentimiento tras la ruptura (issue 41): mientras tanto corta al
@@ -504,6 +514,9 @@ class Adultos:
         (pareja_se_entera.py); con «al momento», como antes: a veces en el acto, esté donde esté."""
         j = self.j
         if not j.pareja or j.pareja == con_quien:
+            return False
+        tipo = self.sis.amistades.tipo_celos(con_quien, tipo)   # una salida de amigos no es un ligue, y la opción Celos de tu pareja (amistades.py)
+        if tipo is None:
             return False
         from . import pareja_se_entera
         if pareja_se_entera.modo(self) != "al_momento":

@@ -19,6 +19,7 @@ el editor de mods (editor/esquema_golpes_oficios.py). En un servidor en línea n
 """
 from .i18n import tr
 from . import golpes_comun as C
+from . import vida_honrada, furgon_blindado
 from . import reconocimiento, disfraces, duelos, grabaciones, sitios_abandonados, fraude_seguro, recados, rituales, asignaturas, carreras_ilegales
 from .reconocimiento import Reconocimiento
 from .disfraces import Disfraces
@@ -96,7 +97,7 @@ def con_lugar(p, l, ops):
 
     def todas():
         base = list(ops() if callable(ops) else ops)
-        mas = ([] if p.en_servidor else opciones_lugar(p, l)) + p.sis.bano.opciones_lugar(l) + p.sis.votar.opciones_lugar(l) + p.sis.esquiva.opciones_lugar(l) + p.sis.joyas.opciones_lugar(l) + p.sis.seguridad.opciones_lugar(l) + p.sis.negocios.opciones_lugar(l) + p.sis.desgaste.opciones_lugar(l) + p.sis.mascotas.opciones_lugar(l) + p.sis.sedes.opciones_lugar(l) + p.sis.marli.opciones_lugar(l)     # el baño, votar (issue 114) y la persona que no se deja conquistar
+        mas = ([] if p.en_servidor else opciones_lugar(p, l)) + p.sis.bano.opciones_lugar(l) + p.sis.votar.opciones_lugar(l) + p.sis.esquiva.opciones_lugar(l) + p.sis.joyas.opciones_lugar(l) + p.sis.seguridad.opciones_lugar(l) + p.sis.negocios.opciones_lugar(l) + p.sis.desgaste.opciones_lugar(l) + p.sis.mascotas.opciones_lugar(l) + p.sis.sedes.opciones_lugar(l) + p.sis.marli.opciones_lugar(l) + vida_honrada.opciones_lugar(p, l)     # la vida honrada (vida_honrada.py); el baño, votar (issue 114) y la persona que no se deja conquistar
         if not mas:
             return base
         if base and str(base[-1].texto or "").startswith(SALIDAS):
@@ -219,4 +220,4 @@ def opciones(lista_p, si_no, D):
                 tr("En cada punto de una carrera ilegal puede aparecer la policía: suena la sirena y te busca. Con normal, que es lo de serie, la probabilidad de los datos; "
                    "con mucho, el doble; con poco, menos de la mitad. ") + SERVIDOR,
                 depende=D("carreras_ilegales", cuando=lambda c: c["carreras_ilegales"] != "nunca")),
-    ] + __import__("juego.joyeria", fromlist=["x"]).opciones(lista_p, si_no, D)      # la joyería, el oro y las piedras preciosas (1.8.4, foro)
+    ] + __import__("juego.joyeria", fromlist=["x"]).opciones(lista_p, si_no, D) + furgon_blindado.opciones(lista_p)      # la joyería; el furgón blindado robado

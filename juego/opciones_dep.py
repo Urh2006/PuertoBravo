@@ -210,7 +210,7 @@ class MenuSeccion(Menu):
             pos = tr('. {v} de {len}').format(v=(self.i + 1), len=(len(self.opciones))) if self.app.cfg["menu_posicion"] else ""
             o = self.opciones[self.i]
             extra = f". {o.ayuda}" if self.app.cfg["detalle_voz"] == "mucho" and getattr(o, "ayuda", None) else ""
-            _dice_menu(self.app, o.texto + pos + ". " + aviso + extra)
+            _dice_menu(self.app, o.texto + pos + ". " + aviso + extra, entero=o.texto)
 
     def al_entrar(self):
         aviso = self.recalcular()                 # al volver de otro menú (el del contenido para adultos, por ejemplo)
@@ -269,43 +269,50 @@ def menu_buscar(app, registro):
 # otras o se ponen las suyas (Opciones, Partidas guardadas). Las de sonido, voz, orientación y teclas son de cada jugador.
 FOTO = ("dificultad", "velocidad_juego", "tiempo_extra", "reflejos_solos", "punteria", "invulnerable", "sin_policia", "fuego_amigo", "escolta_misiones", "ayuda_persecucion", "guardias_robo",
         "mod_enemigos", "mod_policia", "mod_dinero", "vida_realista", "ritmo_necesidades", "ir_al_bano", "elecciones_votar", "muelle_gente", "persona_esquiva",
-        "joyas_puestas", "arsenal_banda", "avisos_taller_banda", "golpes_en_linea", "taller_armas_modelos", "ascensos_espera", "intereses_banco", "aviso_intereses", "retos_semana", "negocios_mundo", "apagones", "sedes_mapa", "asaltos_sede", "banda_tope", "fiestas_mas", "carnes", "oficios_jugados",
-        "trabajos_turbios", "cara_nueva", "condena_por_otro", "recursos_juicio", "sociedad_carcel", "infiltrados", "sotano_mercancia", "heridas_zonas", "hemorragia", "silenciador_gasta", "municion_especial", "armas_a_la_vista", "rebotes", "supresion", "viento_francotirador", "polvora_ropa", "aturdidoras", "rehenes", "cambio_manual", "negocios_vivos", "pesca_real", "ciudad_gente", "mercadillo", "contaminacion", "compras_internet", "cruces", "ciudad_adultos", "origen", "relaciones", "casos_investigacion", "historias_generadas", "enciclopedia_sonidos", "subtitulos_sonidos", "silbar", "grabadora", "perdida_oido", "viajes", "granja", "salidas", "sociedad", "catastrofes", "sueno_calidad", "credito", "seguros", "directo", "cronicas", "tu_casa", "aficiones", "peso_carga", "firme", "suciedad_coche", "localizador_corte", "registro_maletero", "fondear", "remates", "deportes", "metas_vida", "alquileres", "familia_prota", "reglas_mundo", "robo_casas", "enfermedades", "llamadas_desconocidos", "movil_bateria", "banda_negocios", "banda_viva", "llamadas_banda", "banda_tareas_mas", "banda_romance", "banda_chofer", "seguridad_privada",
-        "ritmo_experiencia", "mascotas_mas", "desgaste_armas", "banda_heridos", "ninera", "ropa_hijos", "averias_locales", "mercado_vivo", "bolsa_ritmo", "mercado_precios", "negocios_vida", "negocios_mas", "tragaperras", "clientela_negocios", "clientela_escala", "eventos_negocios", "reparto_negocios", "llamadas_plantilla", "clientela_repone", "llamar_encargados", "mundo_se_abre", "mientras_no_estabas",
-        "aguante_correr", "motor_al_subir", "combustible", "averias", "normas_trafico", "motos_calle", "caidas_moto", "astillero",
+        "joyas_puestas", "arsenal_banda", "arsenal_recarga", "avisos_taller_banda", "golpes_en_linea", "taller_armas_modelos", "ascensos_espera", "intereses_banco", "aviso_intereses", "retos_semana", "negocios_mundo", "apagones", "sedes_mapa", "asaltos_sede", "banda_tope", "sedes_barrio", "coaliciones_bandas", "llamada_excepcional", "asociacion_bandas", "asociacion_fondo", "fiestas_mas", "carnes", "oficios_jugados",
+        "trabajos_turbios", "cara_nueva", "condena_por_otro", "recursos_juicio", "sociedad_carcel", "infiltrados", "sotano_mercancia", "infiltrado_comisaria", "abogado_banda", "tratos_casino", "golpes_policia", "heridas_zonas", "hemorragia", "silenciador_gasta", "municion_especial", "armas_a_la_vista", "rebotes", "supresion", "viento_francotirador", "polvora_ropa", "aturdidoras", "rehenes", "cambio_manual", "negocios_vivos", "pesca_real", "ciudad_gente", "mercadillo", "contaminacion", "compras_internet", "cruces", "ciudad_adultos", "origen", "relaciones", "casos_investigacion", "historias_generadas", "enciclopedia_sonidos", "subtitulos_sonidos", "silbar", "grabadora", "perdida_oido", "viajes", "granja", "salidas", "sociedad", "catastrofes", "sueno_calidad", "credito", "seguros", "directo", "cronicas", "tu_casa", "aficiones", "peso_carga", "firme", "suciedad_coche", "localizador_corte", "registro_maletero", "fondear", "remates", "deportes", "metas_vida", "alquileres", "familia_prota", "reglas_mundo", "robo_casas", "enfermedades", "llamadas_desconocidos", "movil_bateria", "banda_negocios", "banda_viva", "llamadas_banda", "banda_tareas_mas", "banda_romance", "banda_chofer", "seguridad_privada",
+        "banda_encargos", "encargos_riesgo", "encargos_celos", "proteccion_ayuda", "proteccion_prensa",
+        "ritmo_experiencia", "mascotas_mas", "desgaste_armas", "banda_heridos", "ninera", "ropa_hijos", "averias_locales", "mercado_vivo", "bolsa_ritmo", "mercado_precios", "negocios_vida", "negocios_mas", "tragaperras", "clientela_negocios", "clientela_escala", "eventos_negocios", "paciencia_clientes", "reparto_negocios", "llamadas_plantilla", "clientela_repone", "gestion_stock", "mensajeria_propia", "limpieza_automatica", "produccion_legal", "llamar_encargados", "mundo_se_abre", "mientras_no_estabas",
+        "aguante_correr", "motor_al_subir", "combustible", "carga_en_casa", "averias", "normas_trafico", "motos_calle", "electricos_calle", "caidas_moto", "astillero",
         "viajes_trayecto", "vuelo_real", "vuelo_asistido", "vuelo_combustible",
         "coche_funebre", "sepulturero", "sepulturero_noche", "carpinteria_ataudes", "funeraria_negocio", "funeraria_turbia",
-        "carretera_conducir", "carretera_largo", "carretera_trafico", "trailers", "trailer_peso", "basculas", "carretera_bajarse", "carretera_bajarse_multa", "carretera_ventanillas", "piloto_todos", "parque_rampas", "palmares_valor", "palmares_policia", "clasificaciones",
+        "carretera_conducir", "carretera_largo", "carretera_trafico", "trailers", "trailer_peso", "basculas", "contrabando_trailer", "retenes", "contrabando_avion", "trastiendas", "banda_confianza", "carretera_bajarse", "carretera_bajarse_multa", "carretera_ventanillas", "piloto_todos", "parque_rampas", "palmares_valor", "palmares_policia", "clasificaciones",
         "sucesos", "defensa_propia", "noquear", "noqueo_duracion", "reducir_agresores", "calle_ausencia", "charla_peatones", "gente_actua", "soltar_municion", "recoger_al_pasar", "soltar_armas",
         "atropellos_realistas", "coches_obstaculo", "bomberos_acuden", "ambulancias", "patrullas_calle", "multas", "controles_pinchos",
-        "perros_policia", "unidades_especiales", "radio_policia", "policia_jurisdiccion", "helicoptero_policia", "ventaja_mision", "oficio_policia", "policia_tope", "policia_suspension_dias", "policia_caducan", "policia_rigor", "policia_refuerzos", "policia_traslado", "policia_taquilla", "policia_bandas", "policia_sobornos", "policia_represalias", "robo_vehiculos", "robo_vehiculos_recuperar", "policia_golpes", "redadas_agencia", "disfraz_policia", "placa_policia", "placa_busqueda","golpes_condenas", "golpes_negociador","epoca_equipo", "epoca_reacciones", "epoca_coleccion", "epoca_guia", "epoca_baul_casa", "caza_pistas", "guerra_calle",
+        "perros_policia", "unidades_especiales", "radio_policia", "policia_jurisdiccion", "helicoptero_policia", "ventaja_mision", "oficio_policia", "policia_tope", "policia_suspension_dias", "policia_caducan", "policia_rigor", "policia_refuerzos", "policia_traslado", "policia_taquilla", "policia_companero", "policia_rango", "policia_camara", "policia_denuncias", "policia_bandas", "policia_sobornos", "policia_represalias", "robo_vehiculos", "robo_vehiculos_recuperar", "policia_golpes", "redadas_agencia", "disfraz_policia", "placa_policia", "placa_busqueda","golpes_condenas", "golpes_negociador","epoca_equipo", "epoca_reacciones", "epoca_coleccion", "epoca_guia", "epoca_baul_casa", "caza_pistas", "guerra_calle",
         "reconquista", "detenidos_banda", "funerales_banda", "limpieza_agua", "contaminadores",
         "precio_proteccion", "proteccion_consecuencias", "proteccion_revueltas", "prestar_vehiculos", "prestamo_riesgo", "prestamo_fugas",
         "tareas_en_grupo", "tareas_grupo_orden", "tareas_grupo_confirmar", "antiguo_dueno", "antiguo_dueno_denuncias",
         "agente_especial", "encargos_especiales", "reserva_cubre", "avisos_suben", "duracion_dia", "duracion_dia_minutos", "reloj_sistema", "viajes_reales",
         "suenos_noche", "suenos_modo", "suenos_mundo", "suenos_pesadillas", "suenos_sin_logica", "suenos_cortes", "suenos_ruidos", "suenos_huella", "suenos_diario",
-        "suenos_eroticos", "suenos_humedos", "drogas_voluntad", "marli", "marli_protecciones", "marli_llamadas", "marli_rumores", "marli_coqueteo", "historias_delicadas",
+        "suenos_eroticos", "suenos_humedos", "drogas_voluntad", "marli", "marli_protecciones", "marli_llamadas", "marli_rumores", "marli_coqueteo", "historias_delicadas", "marli_reloj",
+        "plantilla_oficina", "licitaciones", "charla_pasajeros", "puesto_mercado",
+        "rescates_graves", "rescates_reconocen", "juicios_orales", "juicios_revision", "informante_prensa", "informante_calle", "periodismo", "furgon_blindado", "estilos_juego", "estilos_intensidad",
+        "adicciones_pareja", "pareja_complice", "conocidos_mas", "padrinos", "pareja_altibajos", "pareja_infiel", "pareja_banda", "pareja_oficio",
+        "atropello_escena", "policia_ordenes", "policia_conductor_marcha", "policia_companero_ayuda", "policia_arma_servicio", "policia_pruebas", "policia_patrulla_operacion",      # 1.8.8: la escena del atropello (PR 226) y de agente (foro)
+        "naturaleza", "naturaleza_sonidos", "naturaleza_avistamientos", "casas_encargo", "sucesos_entorno", "sucesos_campo", "sucesos_mar",
+        "prestigio_tope", "prestigio_olvido", "cronicas_origen",
         "consecuencias", "impuestos_facturas", "antecedentes", "justicia_carcel", "horarios", "cuerpo_cambia", "aspecto_personal",
         "varios_protagonistas", "pareja_familiar", "noche_casa_pareja", "vida_en_persona", "citas_interactivas", "separacion_divorcio", "contrato_boda", "juicio_divorcio", "mudanza_pareja", "mudanza_normas", "mudanza_gastos", "red_social_movil",
-        "trabajos_mundo", "vida_talleres", "taller_formas", "taller_domicilio", "taller_chapuzas", "taller_orden", "taller_desgaste", "taller_pista", "mercado_negro", "ceder_negocios", "coches_a_la_vista", "espectaculos", "vida_estadio",
+        "trabajos_mundo", "vida_talleres", "taller_formas", "taller_domicilio", "taller_chapuzas", "taller_orden", "taller_desgaste", "taller_pista", "encargado_vende_restaurados", "mercado_negro", "ceder_negocios", "coches_a_la_vista", "espectaculos", "vida_estadio", "estadio_lados", "estadio_aficion", "estadio_vuvuzela", "estadio_broncas",
         "vida_universidad", "vida_biblioteca", "vida_museos", "vida_iglesias",
         "bomberos_manguera", "tener_hijos", "boda_iglesia_casados", "hijos_noches", "salidas_hijos", "hijos_adultos", "lecciones_clase", "combates_gimnasio",
-        "citas_vuelven", "mascotas_perdidas", "perro_defensa", "perro_adiestramiento", "confesion_misa",
-        "llevar_conocidos", "llevar_confianza", "llevar_charla", "prestar_coche", "prestar_coche_plazo", "prestar_coche_enfado", "prestar_coche_pide",
+        "citas_vuelven", "mascotas_perdidas", "perro_defensa", "perro_adiestramiento", "animales_traslado", "perros_max", "perros_guardan", "perro_rastreo", "vecino_animales", "confesion_misa",
+        "llevar_conocidos", "llevar_confianza", "llevar_charla", "agresion_conocidos", "prestar_coche", "prestar_coche_plazo", "prestar_coche_enfado", "prestar_coche_pide",
         "suenos_gente", "suenos_orgullo", "suenos_nuevos", "suenos_plazo", "dormir_calle", "dormir_calle_riesgo", "dormir_calle_donde", "contactos_carcel", "contactos_carcel_favores",
         "golpe_reconocimiento", "disfraces", "duelos_navaja", "oficio_detective", "sitios_abandonados", "fraude_seguro", "recados_vecinos",
         "rituales_oficio", "asignaturas_sueltas", "carreras_ilegales", "carreras_riesgo", "joyeria", "joyeria_seguridad", "joyeria_investigacion",
         "constructor", "constructor_inspecciones", "constructor_tiempo", "constructor_precios",
-        "voces_interiores", "estres", "diario_personal", "gustos_cumples", "ropa_olor", "envejecer", "muerte_permanente", "muerte_permanente_relevo", "fans_prensa",
-        "testigos", "rivales", "pruebas_crimen", "rumores_calle", "conspiraciones", "familia_peligro", "secuestro_hijos", "precios_receptador", "vigilancia_fondo", "grupos_ciudad",
+        "voces_interiores", "estres", "diario_personal", "gustos_cumples", "ropa_olor", "ropa_sangre", "envejecer", "muerte_permanente", "muerte_permanente_relevo", "fans_prensa",
+        "testigos", "rivales", "pruebas_crimen", "rumores_calle", "conspiraciones", "familia_peligro", "secuestro_hijos", "precios_receptador", "localizador_receptadores", "vigilancia_fondo", "grupos_ciudad",
         "secretos_favores", "politica_municipal", "alcaldia", "alcaldia_campana", "alcaldia_crisis", "alcaldia_asuntos", "alcaldia_corrupcion", "alcaldia_sin_elecciones", "aparatos_reparto", "portatil_bateria", "portatil_perdida",
-        "mesa_brisca", "mesa_tute", "mesa_mus", "mesa_parchis", "mesa_ajedrez", "mesa_dificultad", "mesa_apuestas", "mus_senas", "karaoke", "torneos", "modo_guardar", "exploracion",
+        "mesa_brisca", "mesa_tute", "mesa_mus", "mesa_parchis", "mesa_ajedrez", "mesa_truco", "mesa_chinchon", "mesa_escoba", "mesa_guerra", "bingo", "tragaperras_historia", "casino_caballos", "mesa_dificultad", "mesa_apuestas", "mus_senas", "karaoke", "torneos", "modo_guardar", "exploracion",
         "narrador_sucesos", "narrador_buenos_dias", "calma_peligro", "periodico_manana", "tertulia_radio", "cronica_ciudad", "tiempo_variado", "temporales",
         "niebla_radar", "estaciones_ciudad", "fiestas_calendario", "nochevieja_plaza", "mision_al_entrar", "protector_bordes", "avisos_amenaza",
         "caos_peatones", "caos_vehiculos", "caos_reacciones", "caos_consecuencias",
-        "pareja_se_entera", "cafeina", "venta_casas", "inquilinos_trato",
+        "pareja_se_entera", "cafeina", "venta_casas", "inquilinos_trato", "tope_ingresos", "embarazo_imprevisto", "celos_pareja", "planes_amigos",
         "permitir_trucos", "trucos_amigos", "aliados_policia", "busqueda_laboratorio", "atracos_noche", "desarmar", "familia_ritmo", "familia_cuidados",
-        "epoca_presente", "ventanillas")
+        "epoca_presente", "ventanillas", "taxi_llaves", "grua_llaves", "aficiones_material", "instituto", "permiso_salir")
 
 
 def foto(cfg):

@@ -17,8 +17,13 @@ _NUM_DEP = {
     "clientes_min": (tr("Clientes de una jornada, como poco"), tr("General"), "", 1, 30),
     "clientes_max": (tr("Y como mucho"), tr("General"), "", 1, 30),
     "articulos_max": (tr("Cosas que pide un cliente, como mucho"), tr("General"), "", 1, 10),
-    "paciencia": (tr("Pasos que espera un cliente antes de irse"), tr("General"), tr("Cada vez que vas de una sección a otra es un paso. Un cliente puede tener la suya en sus datos."), 2, 100),
+    "paciencia": (tr("Pasos que espera un cliente antes de irse"), tr("General"), tr("Cada vez que vas de una sección a otra es un paso. Un cliente puede tener la suya en sus datos. A esta se le suman el camino y las cosas de más que pide."), 2, 100),
     "paciencia_prisa": (tr("Pasos que espera quien tiene prisa"), tr("General"), "", 2, 100),
+    "paciencia_por_articulo": (tr("Pasos de más que espera por cada cosa de más que pide"), tr("General"), tr("Quien pide tres cosas espera dos veces esto más que quien pide una."), 0, 20),
+    "paciencia_recorrido_pct": (tr("Cuánto del camino a la sección más lejana se suma a su paciencia, por ciento"), tr("General"),
+                                tr("Con 100, espera además los pasos de ir a la sección más lejana de lo que pide y volver. Con 0, no se cuenta el camino."), 0, 300),
+    "paciencia_poca_pct": (tr("Paciencia con la opción «poca», por ciento de la normal"), tr("General"), "", 10, 100),
+    "paciencia_mucha_pct": (tr("Paciencia con la opción «mucha», por ciento de la normal"), tr("General"), "", 100, 1000),
     "opciones": (tr("Cifras para elegir al decir el precio y el cambio"), tr("General"), tr("Una es la buena."), 2, 8),
     "horas": (tr("Horas que dura la jornada entera"), tr("General"), "", 1, 16),
     "prob_tarea": (tr("Probabilidad de una tarea tras cada cliente, por ciento"), tr("General"), tr("Reponer, colocar un pedido o mirar lo que caduca."), 0, 100),
@@ -65,6 +70,7 @@ _FRA_DEP = {
     "frases_cambio_menos": (tr("Le das cambio de menos y lo reclama"), tr("Frases de la caja"), "{euros}"),
     "frases_impaciente": (tr("El cliente se impacienta"), tr("Frases"), ""),
     "frases_se_va": (tr("Se cansa y se va"), tr("Frases"), ""),
+    "frases_ultimo_aviso": (tr("Avisa de que se va si tardas un paso más"), tr("Frases"), ""),
     "frases_tarea_reponer": (tr("Hay que reponer"), tr("Frases de las tareas"), "{seccion}"),
     "frases_tarea_pedido": (tr("Ha llegado un pedido"), tr("Frases de las tareas"), ""),
     "frases_tarea_caduca": (tr("Hay que mirar lo que caduca"), tr("Frases de las tareas"), "{seccion}"),
@@ -161,6 +167,7 @@ _FRA_TOM = {
     "frases_redada": (tr("Encuentran tu mercancía"), tr("Frases de la tapadera"), "{dueno}, {local}"),
     "frases_tapadera": (tr("El local blanquea"), tr("Frases de la tapadera"), "{local}, {euros}"),
     "frases_tapadera_pillada": (tr("Hacienda lo nota"), tr("Frases de la tapadera"), "{local}, {euros}"),
+    "frases_comprado": (tr("Compras un local que habías tomado"), tr("Frases de las consecuencias"), "{dueno}, {local}"),
 }
 _NUM_CON = {
     "compra_pct": (tr("Lo que cuesta un coche para la exposición, por ciento de su precio"), tr("General"), "", 0, 200),
@@ -182,6 +189,10 @@ _NUM_CON = {
                      tr("El que hayas robado y aparcado así de cerca se puede meter en la exposición; si está más lejos, el juego dice a cuántos metros."), 5, 200),
     "robado_riesgo": (tr("Probabilidad de que descubran que era robado, por ciento"), tr("Pruebas y robados"), "", 0, 100),
     "robado_delito": (tr("Puntos de búsqueda si lo descubren"), tr("Pruebas y robados"), "", 0, 20),
+    "encargado_intentos": (tr("Compradores que atiende el encargado cada noche, por empleado"), tr("El encargado vende"),
+                           tr("Con los coches restaurados que le dejas: cada uno es un comprador con su presupuesto, que se lleva el primero que puede pagar a precio de lista."), 0, 20),
+    "encargado_comision_pct": (tr("Comisión del encargado, por ciento del precio"), tr("El encargado vende"),
+                               tr("Lo que se queda de cada coche que vende. Que sea más que lo que se pierde regateando, para que en persona se gane más."), 0, 100),
 }
 _FRA_CON = {
     "frases_inicio": (tr("Abres la exposición"), tr("Frases"), "{lugar}"),
@@ -196,6 +207,13 @@ _FRA_CON = {
     "frases_venta": (tr("Venta cerrada"), tr("Frases"), "{coche}, {euros}"),
     "frases_robado_pillado": (tr("Descubren que era robado"), tr("Frases"), "{coche}"),
     "frases_fin": (tr("Cierras la exposición"), tr("Frases"), "{lugar}, {ventas}, {euros}, {hora}"),
+    "frases_encargado_vende_banco": (tr("El encargado vende un coche y te lo ingresa en el banco"), tr("El encargado vende"), "{local}, {coche}, {precio}, {comision}, {neto}"),
+    "frases_encargado_vende_mano": (tr("El encargado vende un coche y te lo trae en mano"), tr("El encargado vende"), "{local}, {coche}, {precio}, {comision}, {neto}"),
+    "frases_encargado_vende_caja": (tr("El encargado vende un coche y lo deja en la caja del negocio"), tr("El encargado vende"), "{local}, {coche}, {precio}, {comision}, {neto}"),
+    "frases_encargado_no_puede": (tr("No hay quien venda por ti: falta encargado o empleados"), tr("El encargado vende"), "{local}"),
+    "frases_encargado_parado": (tr("A medianoche, los coches del encargado siguen sin vender porque falta gente"), tr("El encargado vende"), "{local}"),
+    "frases_encargado_dejar": (tr("Le dejas un coche al encargado"), tr("El encargado vende"), "{coche}, {local}, {pct}"),
+    "frases_encargado_quitar": (tr("Le quitas un coche al encargado"), tr("El encargado vende"), "{coche}"),
 }
 
 

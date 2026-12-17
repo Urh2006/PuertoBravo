@@ -498,11 +498,14 @@ class Calle:
         o = Objeto(tipo, tr('{nombre} en el suelo').format(nombre=(a['nombre'])) if tipo == "arma" else tr('Munición de {nombre}').format(nombre=(a['nombre'])), x, y)
         o.arma = a["id"]
         o.valor = balas
+        o.tag = "botin"                                          # lo que suelta un caído: se recoge solo tras caer tú (despejar_escena)
         self.objetos.append(o)
         return o
 
     def recoger_botin(self, o):
         j = self.j
+        if self.sis.policia_pruebas.recoger(o):                  # de agente, el arma de un caído es una prueba (policia_pruebas.py)
+            return
         a = self.armas_d.get(getattr(o, "arma", ""))
         if not a:
             return
@@ -535,7 +538,7 @@ class Calle:
         if not self.patrullas_activas() or self.j.estrellas or self.transicion:
             return
         quiero = int(aj("patrullas_noche" if self.es_noche() else "patrullas")) + self.mc_patrullas()      # el verano, las fiestas y las noticias (mundo_cuenta.py)
-        quiero = PM.con_densidad(self.mundo, max(0, quiero + self.po_patrullas()))      # lo que ha decidido el ayuntamiento (politica.py) y la policía de aquí
+        quiero = PM.con_densidad(self.mundo, max(0, quiero + self.po_patrullas() + self.sis.estilos.patrullas_aqui()))      # y los barrios que refuerzas de comisario (estilos.py)      # lo que ha decidido el ayuntamiento (politica.py) y la policía de aquí
         if sum(1 for v in self.vehiculos if getattr(v, "ronda", False) and not v.muerto) >= quiero:
             return
         self._crear_patrulla(*self.pos(), ronda=True)
@@ -716,6 +719,8 @@ class Calle:
             self._romper_rendicion(tr("Te has movido: se acabó la rendición."))
             return
         r["t"] += dt
+        if self.sis.policia_equipo.rendicion(r):                 # el agente no llega hasta ti: al rato, otro te esposa
+            return
         if r["t"] > 50 and not self._agentes_cerca(90):
             self.rendido = None
             self.decir(tr("Nadie viene a detenerte. Bajas las manos."))

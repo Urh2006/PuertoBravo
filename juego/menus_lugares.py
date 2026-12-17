@@ -3,7 +3,7 @@ from .i18n import tr
 import math
 import random
 
-from . import banco_intereses, contenido, contratos, epocas, ficha_vehiculo, mundo as M, cruces, carretera, carretera_viaje
+from . import banco_intereses, contenido, contratos, epocas, ficha_vehiculo, mundo as M, cruces, carretera, carretera_viaje, menus_contrabando, oficios_jugados
 from .extras import agua_de
 from .menus import Menu, Opcion, pedir_numero
 
@@ -17,6 +17,7 @@ PELICULAS = [
 ]
 def _menu(p, l, ops, intro=None):
     ops = __import__("juego.golpes_oficios", fromlist=["x"]).con_lugar(p, l, ops)      # uniformes, retos a navaja, sitios, materiales, asignaturas (1.8.3)
+    ops = oficios_jugados.con_lugar(p, l, ops)                   # los oficios, los deportes, los alquileres... como en menus_lugar._menu_lugar
     m = Menu(p.app, lambda: tr('{nombre}. Tienes {dinero} euros').format(nombre=(l.nombre), dinero=(p.j.dinero)), ops, intro=intro)
     p.app.abrir(m)
     return m
@@ -76,13 +77,19 @@ def salida(p, l):
         p.son("lugar_salida", cat="interfaz")
         p.cambiar_mapa(mapa.id, x, y, d * 90.0,
                        tr('Tras {get} kilómetros de carretera llegas a {nombre}. Son las {hora_txt}. Vas hacia el {v} por {describir}.').format(get=(l.get('km', 20)), nombre=(mapa.nombre), hora_txt=(p.hora_txt()), v=(M.NOMBRE_DIR[d]), describir=(mapa.describir(x, y))))
+        menus_contrabando.tras_salto(p)                          # con algo escondido en el tráiler, a veces un retén a la entrada
     ops = [Opcion(tr('Tomar la carretera hasta {nombre}, {get} kilómetros').format(nombre=(mapa.nombre), get=(l.get('km', 20))), ir, ayuda=p.desc_localidad(mapa))]
     if carretera.conducible(p, j.veh):                            # conducirla de verdad, kilómetro a kilómetro (issue 156)
         km = int(round(float(l.get("km", 20) or 20) * carretera.factor_largo(p)))
         conducir = Opcion(tr('Conducir la carretera hasta {nombre}: {km} kilómetros al volante').format(nombre=mapa.nombre, km=km),
                           lambda: (app.cerrar(m), carretera_viaje.empezar(p, l, dest, mapa)),
                           ayuda=tr("Con sus carriles, sus cuestas, el tráfico y las paradas por el camino. El Tabulador pone el piloto automático y F1 lo explica todo."))
-        ops = [conducir] if p.cfg["carretera_conducir"] == "siempre" else ops + [conducir]
+        trayecto = Opcion(tr('Hacer el viaje hasta {nombre} sin conducir: {km} kilómetros, con Intro para llegar ya').format(nombre=mapa.nombre, km=km),
+                          lambda: (app.cerrar(m), carretera_viaje.empezar(p, l, dest, mapa, trayecto=True)),
+                          ayuda=tr("Como en el autobús o el taxi: tu vehículo va solo, se oyen el motor y el camino, se dicen los kilómetros y el tiempo, "
+                                   "y pasan el tiempo y el combustible del trayecto. Intro llega ya, con lo que cueste."))
+        modo = p.cfg["carretera_conducir"]
+        ops = [conducir] if modo == "siempre" else [trayecto] if modo == "viaje" else ops + [conducir, trayecto]
     elif p.en_servidor and j.veh is not None and not j.veh.modelo.get("vuela") and not j.veh.modelo.get("barco"):
         ops += contenido.opciones_fuera(p, "carretera", Opcion, tr("Conducir la carretera"))      # en un servidor no se conduce: dice por qué
     m = _menu(p, l, ops)
@@ -145,7 +152,7 @@ def estacion(p, l):
     app = p.app
     if p.sis.mundo_vida.huelga_transporte():                     # huelga de transporte (mundo_vida.py, 1.8.6)
         app.son("error")
-        return app.decir(tr("{nombre}. Hoy hay huelga de transporte: no sale ningún tren.").format(nombre=l.nombre), True)
+        return app.decir(tr("{nombre}. Hoy hay huelga de transporte: no sale ningún autobús.").format(nombre=l.nombre), True)
     if p.j.veh:
         if p.trabajo and p.trabajo.get("tipo") == "camion" and p.trabajo.get("veh") is p.j.veh:
             app.decir(tr('{nombre}. La carga no viaja en autobús: se lleva con el camión, por carretera. Pulsa G y el GPS te guía hasta la salida.').format(nombre=(l.nombre)), True)
@@ -175,7 +182,8 @@ def estacion(p, l):
         return f
     ops = [Opcion(tr('Autobús a {nombre}: {int} euros').format(nombre=(p.mapas[e.mapa].nombre), int=(int(e.get('precio', p.precio('autobus', 20))))), viajar(e), ayuda=p.desc_localidad(p.mapas[e.mapa]))
            for e in p.lugares.values() if e.tipo == "estacion" and e.mapa != p.mundo.id and p.mapa_jugable(e.mapa)]
-    m = _menu(p, l, ops or [Opcion(tr("Hoy no sale ningún autobús"), ayuda=tr("Ninguna otra localidad tiene estación de autobuses. Para salir de aquí, prueba el tren o tu propio vehículo."))])
+    ops = ops or [Opcion(tr("Hoy no sale ningún autobús"), ayuda=tr("Ninguna otra localidad tiene estación de autobuses. Para salir de aquí, prueba el tren o tu propio vehículo."))]
+    m = _menu(p, l, ops + p.opciones_vehiculo_oficio(l, Opcion, lambda: app.cerrar(m)))      # trabajar de conductor: el autobús de la puerta o el eléctrico (issue 169)
 
 
 # ------------------------------------------------------------------ tranvía: para moverse dentro de la ciudad
@@ -245,6 +253,9 @@ def tranvia(p, l):
 # ------------------------------------------------------------------ tren: para ir a otras localidades por tierra
 def tren(p, l):
     app = p.app
+    if p.sis.mundo_vida.huelga_transporte():                     # huelga de transporte (mundo_vida.py, 1.8.6)
+        app.son("error")
+        return app.decir(tr("{nombre}. Hoy hay huelga de transporte: no sale ningún tren.").format(nombre=l.nombre), True)
     if p.j.veh:
         app.decir(tr('{nombre}. Bájate del vehículo para coger el tren.').format(nombre=(l.nombre)), True)
         return
@@ -439,7 +450,7 @@ def embarcadero(p, l):
                 lista.append(Opcion(tr('Zarpar con tu barco: {get}').format(get=(b.get('nombre', b['modelo']))), con_propio(k),
                                     ayuda=tr("Sales al mar con tu barco, gratis y con el estado en que lo dejaste. Al atracar en otro muelle, queda amarrado allí.")))
         lista.append(Opcion(tr('Alquilar una lancha: {precio} euros').format(precio=(p.precio('alquiler_lancha', 60))), alquilar, ayuda=tr("La lancha de alquiler se devuelve sola al atracar en cualquier muelle.")))
-        lista += p.sis.alquileres.moto_agua(lambda modelo, nombre: (app.cerrar(m), _zarpar(p, l, modelo, nombre=nombre)))      # alquileres.py, 1.8.6
+        lista += p.sis.alquileres.moto_agua(l, lambda modelo, nombre: (app.cerrar(m), _zarpar(p, l, modelo, nombre=nombre)))      # alquilarla, o zarpar con la que tienes amarrada aquí (alquileres.py)
         lista += p.sis.pesca_mas.opciones_embarcadero(l, lambda: app.cerrar(m))      # salir con turistas (pesca_mas.py, issue 144)
         lista.append(Opcion(tr("Robar una embarcación amarrada"), robar, ayuda=tr("Gratis, pero puede que te vean.")))
         lista.append(Opcion(tr("Pescar desde el muelle"), pescar, ayuda=tr("Desde tierra solo pican peces pequeños. Los grandes están mar adentro.")))
@@ -469,13 +480,19 @@ def muelle(p, l):
         app.son("error")
         app.decir(f"{l.nombre}. " + p.aviso_sin_conexion(dest.mapa), True)
         return
+    cerrada = p.sis.mundo_abierto.cerrada(dest.mapa)            # el mundo que se abre poco a poco: sigues a bordo
+    if cerrada:
+        app.son("error")
+        app.decir(f"{l.nombre}. " + cerrada, True)
+        return
     if abs(v.vel) > 3:
         app.decir(tr("Reduce la velocidad para atracar."), True)
         return
 
     def atracar():
         app.cerrar(m)
-        extra = ""
+        p.sis.mundo_abierto.llegar(dest.mapa)                    # has llegado en barco: queda abierta aunque bajes a tierra
+        extra = p.sis.alquileres.al_atracar(v, dest)              # la moto de agua alquilada queda amarrada aquí hasta medianoche
         if j.barco_actual:
             from . import astillero
             j.barcos.append(astillero.guardar(j.barco_actual, v, dest.id))      # con sus mejoras y su gasóleo
@@ -690,6 +707,7 @@ def banco(p, l):
         ops.insert(13, Opcion(lambda: tr("Créditos, hipotecas y obligaciones. ") + mh.banco_txt(p), lambda: mh.menu_banco(p, l),
                              ayuda=tr("Pedir un crédito personal, ver tus cuotas y liquidarlas, y consultar lo que te van a cobrar de facturas e impuestos. "
                                    "Lo que te prestan depende de tu prestigio, de tus ingresos estables y de tus antecedentes.")))
+        ops[14:14] = p.sis.vida_mas.opciones_seguros()
     _menu(p, l, ops)
 
 
