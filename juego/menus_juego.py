@@ -15,14 +15,14 @@ from . import mundo as M
 from .config import OPCIONES
 from .combate import ayuda_arma, ficha_corta
 from .menus import Dialogo, Menu, Opcion
-from . import menus_clasificaciones
+from . import menus_clasificaciones, venta_lugares
 
 # Lo que vive en otros módulos (issue 102, 1.8.5): se importa aquí para que todo se siga llamando como antes.
 from .menus_partidas import NUMERADAS, RANURAS, NOMBRE_RANURA, ANTERIORES, _archivo, _archivos_validos, leer_ranura, estado_ranura, ranura_libre, VACIA, DANADA, BUENA, _apartar_anterior, id_partida, escribir_ranura, por_ranura, _libre_o_nuestra, ranura_para, guardar_por_si_acaso, texto_ranura, mas_reciente, cargar, autoguardar, guardado_rapido, menu_guardar, menu_cargar, CONSERVA, partida_mas  # noqa: E402,F401
 from .menus_ajustes import _canciones_txt, abrir_mi_musica, mi_musica, abrir_manual, grupos_de_sonidos, sonidos_aprender, _n_sonidos, buscar_sonido, MUESTRA_PACK, MUESTRA_APRENDER, pack_aprender, pack_usado, nombre_pack_aprender, sonidos, opciones_teclado, teclas_y_mando, ayuda_teclas, MenuVolumenes, volumen_sonidos, menu_sucesos  # noqa: E402,F401
 from .menus_opciones import opciones_pantalla, _clave, opciones  # noqa: E402,F401
 from .menus_movil import GRUPOS_MOVIL, _prefijos_movil, _grupo_movil, ordenar_movil, movil, menu_viaje  # noqa: E402,F401
-from .menus_lugar import lugar, menu_acrobacias, menu_agua, _menu_lugar, _comprar_comida, carta_de, _que_quita, opciones_carta, opcion_pedir_carta, _proteccion, _comprar_walkman, _comprar_escaner, _comprar_objeto, _casa, SIN_SILENCIADOR, donde_se_vende, se_vende_en, armas_en_venta, _armeria, tiene_surtidor_rueda, _surtidor, _tienda, _salud_intima, _farmacia, _agua, _comida, _hospital, _comisaria, _taller, _taller_oficio, _desguace, _negocio, _taxi, _carrera, _periodico, _portada, _portada_txt, _bar, _casino, _tragaperras, _blackjack  # noqa: E402,F401
+from .menus_lugar import lugar, menu_acrobacias, menu_agua, _menu_lugar, _comprar_comida, carta_de, _que_quita, opciones_carta, opcion_pedir_carta, _comprar_walkman, _comprar_escaner, _comprar_objeto, _casa, SIN_SILENCIADOR, donde_se_vende, se_vende_en, armas_en_venta, _armeria, tiene_surtidor_rueda, _surtidor, _tienda, _salud_intima, _farmacia, _agua, _comida, _hospital, _comisaria, _taller, _taller_oficio, _desguace, _negocio, _taxi, _carrera, _periodico, _portada, _portada_txt, _bar, _casino, _tragaperras, _blackjack  # noqa: E402,F401
 
 
 # ====================================================================== principal
@@ -35,7 +35,7 @@ def principal(app):
         lista += [
             Opcion(tr("Nueva partida"), lambda: __import__("juego.menus_vida", fromlist=["x"]).elegir_personaje(app),
                    ayuda=tr("Eliges con qué personaje juegas y empiezas la historia desde el principio. Tus partidas guardadas no se tocan.")),
-            Opcion(tr("Cargar partida"), lambda: menu_cargar(app), ayuda=tr("Elige una de tus partidas guardadas: cada ranura es una partida, y debajo están las copias anteriores de cada una.")),
+            Opcion(tr("Cargar partida"), lambda: menu_cargar(app), ayuda=tr("Elige una de tus partidas guardadas: cada ranura es una partida, y debajo están las copias anteriores de cada una. Intro en una partida la carga o le pone una nota, la copia, la exporta o la borra; al final, importar una partida de un archivo.")),
             Opcion(tr("Nueva partida conservando lo ganado"), lambda: partida_mas(app),
                    ayuda=tr("Empiezas la historia desde el principio, pero con el dinero, las armas, las habilidades, las casas, los vehículos y los barcos de una partida guardada. "
                          "Los enemigos de las misiones aguantan algo más cada vez. La partida guardada no se toca.")),
@@ -107,14 +107,12 @@ def acerca(app):
 # ========================================================================== intro
 def intro(p):
     app = p.app
+    ini = inicio_personaje.resolver(p)
+    parrafos = inicio_personaje.apertura(p)             # la narración propia del personaje, si la trae (inicio.intro)
 
     def empezar():
-        ini = inicio_personaje.resolver(p)
         lugar = ini["lugar"] if ini else p.mundo.lugares["bar_gaviota"]
-        if ini and ini["intro"]:
-            p.decir(p.txt(ini["intro"]))
-        else:
-            p.decir(tr('Estás en la {describir}. {situar}. Camina con las flechas y pulsa Intro ante la puerta. Pulsa F1 para ver las teclas.').format(describir=(p.mundo.describir(p.j.x, p.j.y)), situar=(p.situar(lugar.x, lugar.y, lugar.nombre))))
+        p.decir(tr('Estás en la {describir}. {situar}. Camina con las flechas y pulsa Intro ante la puerta. Pulsa F1 para ver las teclas.').format(describir=(p.mundo.describir(p.j.x, p.j.y)), situar=(p.situar(lugar.x, lugar.y, lugar.nombre))))
         p.gps_a_lugar(lugar, callar=True)
 
     def tras_intro():
@@ -128,7 +126,11 @@ def intro(p):
         m = Menu(app, tr("¿Quieres escuchar el tutorial?"), [Opcion(tr("Sí, explícame cómo se juega"), con, ayuda=tr("Un narrador te explica cómo se juega: el sonido, el movimiento y las teclas básicas. Se puede saltar con Escape.")),
                                                           Opcion(tr("No, ya sé jugar"), sin, ayuda=tr("Empiezas a jugar al momento, con el GPS marcando el sitio donde empieza tu historia. Las teclas están siempre en F1."))], escapable=False)
         app.abrir(m)
-    app.abrir(Dialogo(app, [(q, p.txt(t)) for q, t in ayuda.INTRO], tras_intro))
+    if parrafos:                                        # cada párrafo del personaje, en boca del narrador, en lugar de la introducción de serie
+        lineas = [(tr("Narrador"), p.txt(t)) for t in parrafos]
+    else:
+        lineas = [(q, p.txt(t)) for q, t in ayuda.INTRO]
+    app.abrir(Dialogo(app, lineas, tras_intro))
 
 
 # ========================================================================== pausa
@@ -143,8 +145,8 @@ def pausa(p):
         Opcion(tr("Reanudar"), lambda: app.cerrar()),
         *p.sis.suenos_noche.opciones_pausa(lambda: app.cerrar()),      # soñando en el mundo: despertar ahora (suenos_noche.py)
         Opcion(tr("Objetivo actual"), lambda: app.decir(p.objetivo_txt(), True), ayuda=tr("Dice qué tienes que hacer ahora en la misión o el trabajo en curso, o qué misión te espera si no tienes ninguna.")),
-        Opcion(tr("Guardar partida"), lambda: menu_guardar(p), ayuda=tr("Elige una de las diez ranuras para guardar la partida tal como está. Durante una misión no se puede.")),
-        Opcion(tr("Cargar partida"), lambda: menu_cargar(app), ayuda=tr("Elige una de tus partidas guardadas y sigues desde ahí. Lo que no hayas guardado de esta partida se pierde.")),
+        Opcion(tr("Guardar partida"), lambda: menu_guardar(p), ayuda=tr("Elige una ranura para guardar la partida tal como está. Si todas están ocupadas, eliges cuál sustituir o borras alguna. Durante una misión no se puede.")),
+        Opcion(tr("Cargar partida"), lambda: menu_cargar(app), ayuda=tr("Elige una de tus partidas guardadas y sigues desde ahí. Lo que no hayas guardado de esta partida se pierde. También se le pone una nota, se copia, se exporta, se borra o se importa una de un archivo.")),
         Opcion(tr("Opciones"), lambda: opciones(app), ayuda=tr("Sonido, voz, movimiento, orientación, dificultad, teclas, mando y el resto de ajustes, por secciones. Los cambios se guardan al salir.")),
         Opcion(tr("Teclas y mando"), lambda: ayuda_teclas(app, "todo"), ayuda=tr("Todas las teclas y los botones del mando, por categorías: el teclado y el mando, cada uno con sus subcategorías. Dicen los tuyos: los de serie o los que hayas cambiado.")),
         Opcion(tr("Aprender las teclas: cada tecla dice lo que hace, sin hacerlo"), lambda: __import__("juego.aprender_teclas", fromlist=["x"]).abrir(p, desde_pausa=True),
@@ -264,7 +266,7 @@ def lista_lugares(p, al_elegir=None, titulo=None, mapa=None, otras=True):
         def ops():
             lista = []
             for l in categorias_lugar.lugares(p, cat, ordenados(), cats):
-                marca = "" if l.id in p.j.visitados else tr(", sin visitar")
+                marca = ("" if l.id in p.j.visitados else tr(", sin visitar")) + (tr(", lo controlas, sin ser tuyo") if venta_lugares.controlado(p, l) else "")
 
                 def ir(l=l):
                     while len(app.pila) > 1 and app.pila[-1] is not p:

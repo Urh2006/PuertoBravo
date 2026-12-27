@@ -4,6 +4,8 @@ uniforme y la dotación del turno (agente_servicio.py).
 Se juega como una persona: el aviso de robo con atracadores que huyen, Mayúsculas J y la emisora, Intro para esposar y
 para meter al detenido en el coche patrulla, y el menú de la comisaría.
 """
+import math
+
 import pygame
 import pytest
 
@@ -32,6 +34,12 @@ def _robo(robot, p, n=2, plan="huye"):
     _solo_avisos(p, "robo")
     p.datos["avisos_policia"] = [dict(p.datos["avisos_policia"][0], n_min=n, n_max=n)]
     a = _aviso(robot, p)
+    coms = [c for c in p.mundo.lugares.values() if c.tipo == "comisaria"]
+    lejos = lambda q: min(math.hypot(q.x - c.x, q.y - c.y) for c in coms) > 200        # al lado de una comisaría, al detenido se le entrega allí mismo
+    if not lejos(a["lugar"]):
+        otros = [q for q in p.mundo.lugares.values() if lejos(q)]
+        l = next((q for q in otros if q.tipo == a["lugar"].tipo), None) or next(q for q in otros if q.tipo == "tienda")     # de ese tipo puede no haber otro
+        a["lugar"], a["lugar_xy"] = l, (l.x, l.y)
     l = a["lugar"]
     p.j.x, p.j.y = p.mundo.punto_libre(l.x, l.y)
     robot.frames(2)
@@ -133,7 +141,10 @@ def test_llevarlo_tu_a_comisaria_cobra_un_extra(robot, datos_de_serie):
     assert t["aviso"] is None and len(t["custodia"]) == 1                 # el aviso se cobra; él sigue contigo
     ganado = t["ganado"]
     # te sigue esposado
-    p.j.x += 10
+    x, y = p.pos()
+    dx, dy = next(d for d in ((1, 0), (-1, 0), (0, 1), (0, -1))             # por donde se pueda andar, sin nada en medio
+                  if all(p.mundo.transitable(x + d[0] * k, y + d[1] * k) for k in range(1, 11)))
+    p.j.x, p.j.y = x + 10 * dx, y + 10 * dy
     robot.frames(60)
     assert s.dist(*p.pos()) < 4
     # Intro junto al coche patrulla, traído hasta aquí, le mete detrás

@@ -315,10 +315,10 @@ ESTEREO = "@estereo"           # la copia en estéreo de un sonido de los menús
 
 
 def _cargar_estereo(mez, cfg, S, archivos_pack, de_serie):
-    """Los sonidos de los menús y de los avisos no se colocan en el mundo: si su archivo es estéreo, se guarda también así,
+    """Los sonidos de los menús, de los avisos y de dentro de un sitio no se colocan en el mundo: si su archivo es estéreo, se guarda también así,
     al mismo nivel que la copia en mono, y suena en estéreo cuando se pide sin sitio (audio.sonar). Los que se colocan
     siguen en mono, que es lo que necesita el juego para ponerlos a la izquierda o a la derecha. Devuelve cuántos."""
-    from .catalogo_sonidos import es_de_interfaz
+    from .catalogo_sonidos import admite_estereo
     for k in [k for k in mez.sonidos if isinstance(k, str) and k.endswith(ESTEREO)]:
         mez.sonidos.pop(k, None)
     if not cfg["sonido_interfaz_estereo"]:
@@ -326,7 +326,7 @@ def _cargar_estereo(mez, cfg, S, archivos_pack, de_serie):
     n = 0
     for nombre, mono in S.items():
         archivo = archivos_pack.get(nombre) or de_serie.get(nombre)
-        if not archivo or not es_de_interfaz(nombre):
+        if not archivo or not admite_estereo(nombre):
             continue
         try:
             d = sintesis.leer_audio(archivo, mono=False, maximo=sintesis.MAX_EFECTO)

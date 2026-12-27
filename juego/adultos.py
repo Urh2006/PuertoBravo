@@ -12,6 +12,7 @@ import random
 
 from . import gente as G
 from . import mundo as M
+from . import suenos
 from . import vida_protagonista as VP
 from .ajustes import Ajustes
 
@@ -223,7 +224,7 @@ class Adultos:
         return m
 
     def mod_velocidad(self):
-        m = (0.9 if self.j.animo <= 25 else 1.0) * self.vp_factor_velocidad() * self.vs_factor_velocidad() * self.sis.salud.factor_velocidad() * self.sis.heridas.factor_velocidad() * self.sis.combate_mas.velocidad()      # los años, la forma y estar malo
+        m = (0.9 if self.j.animo <= 25 else 1.0) * self.vp_factor_velocidad() * self.vs_factor_velocidad() * self.sis.salud.factor_velocidad() * self.sis.heridas.factor_velocidad() * self.sis.proteccion.factor_velocidad() * self.sis.combate_mas.velocidad()      # los años, la forma y estar malo
         for e in self.j.efectos:
             m *= e.get("velocidad", 1.0)
         return m
@@ -241,7 +242,10 @@ class Adultos:
 
     # ---------------------------------------------------------------- consumo
     def _abstinencia(self):
+        """El mono: solo con el modo adulto, que es donde se cura (la desintoxicación del hospital) y donde baja con los días."""
         j = self.j
+        if not self.modo_adulto():
+            return False
         return any(nivel >= 40 and self.dia - j.ultima_dosis.get(s, self.dia) >= 1 for s, nivel in j.adiccion.items())
 
     def consumir(self, ident, de_inventario=True):
@@ -389,17 +393,18 @@ class Adultos:
                 if dias >= 3:
                     r["afinidad"] = max(0, r["afinidad"] - 3)
                     if dias in (3, 6):
-                        self.decir(tr('{nombre} te escribe: hace días que no sabe de ti.').format(nombre=(p['nombre'])))
+                        self.decir(tr('{nombre} te escribe: hace días que no sabe de ti. Llámale o quedad, desde el móvil, en Vida social.').format(nombre=(p['nombre'])))
                 else:
                     j.animo += 3
                     if random.random() < 0.12:
                         self.dar_dinero(random.randint(20, 80), tr('{nombre} te ha dejado un detalle en casa').format(nombre=(p['nombre'])))
-                if r["afinidad"] < 30 and not self.sep_separar(pid, "desgaste"):      # casados: os separáis (divorcio.py)
+                if r["afinidad"] < 30 and not self.sis.prision_fuera.aguanta_pareja(pid) and not self.sep_separar(pid, "desgaste"):      # casados: os separáis (divorcio.py)
                     self.marcar_ruptura(r)
                     r.pop("compromiso", None)
                     j.pareja = ""
                     self.son("ruptura", cat="interfaz")
                     self.cambiar_animo(-25, tr('{nombre} te ha dejado').format(nombre=(p['nombre'])))
+                    self.decir(self.sis.prision_fuera.motivo_ruptura(r))      # y por qué, que antes no se decía (prision_fuera.py)
             elif dias >= 4 and r["estado"] != "ex":
                 r["afinidad"] = max(0, r["afinidad"] - 1)
         j.animo = max(0.0, min(100.0, j.animo))
@@ -457,6 +462,9 @@ class Adultos:
                           (" " + tr('Rompisteis {hace}.').format(hace=hace(r["ruptura_dia"])) if r.get("ruptura_dia") is not None else ""))
         else:
             partes.append(tr('{yo} es alguien que conoces de tu vida: {txt}.').format(yo=yo, txt=self.afinidad_txt(r)))
+        oficio = suenos.oficio_de(self, self.persona_social(pid))
+        if oficio:                                               # cumplió su sueño: ya no trabaja donde antes
+            partes.append(tr("A qué te dedicas ahora: {oficio}.").format(oficio=oficio))
         return " ".join(x for x in partes if x)
 
     def hielo_ex(self, r):

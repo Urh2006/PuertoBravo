@@ -277,11 +277,11 @@ class Conduccion:
                 self.son("frenazo", vol=0.6)
                 if abs(v.vel) > 30:
                     self.danar_vehiculo(v, 4)
-                    self.decir(tr("¡Derrapas!"))
+                    self.decir(tr("¡Derrapas!"), prioridad="urgente")
                 v.vel *= 0.6
             via = m.avenidas[i] if cand in (0, 2) else m.calles[j]
             if forzado or not self.piloto_calla("cruces"):           # con el piloto, la calle a la que gira, según Opciones
-                self.decir((tr("Fin de la vía. ") if forzado else "") + tr('{via}, hacia el {v}.').format(via=(via), v=(M.NOMBRE_DIR[cand])), canal="gps")
+                self.decir((tr("Fin de la vía. ") if forzado else "") + tr('{via}, hacia el {v}.').format(via=(via), v=(M.NOMBRE_DIR[cand])), canal="cruces_gps")
         return cand
 
     def _parar_intermitente(self):
@@ -336,7 +336,14 @@ class Conduccion:
         if not cerca:
             self.decir(tr("No hay ningún vehículo a tu lado. Usa el radar con Tabulador para encontrar uno."), True)
             return
-        v = min(cerca, key=lambda v: (v.tag != "mision", not self._tuyo_para_subir(v), v.dist(j.x, j.y)))
+        # Si con el radar (Tabulador) has dejado elegido un vehículo que está al alcance, la F sube a ese y no a otro;
+        # pero si al lado está el vehículo de la misión, una elección del radar que no es él no le gana.
+        elegido = self.radar_lista[self.radar_idx][3] if 0 <= self.radar_idx < len(self.radar_lista) else None
+        de_mision = [v for v in cerca if v.tag == "mision"]
+        if isinstance(elegido, Vehiculo) and any(v is elegido for v in cerca) and (not de_mision or any(v is elegido for v in de_mision)):
+            v = elegido
+        else:
+            v = min(cerca, key=lambda v: (v.tag != "mision", not self._tuyo_para_subir(v), v.dist(j.x, j.y)))
         if v.ardiendo >= 0:
             self.decir(tr("¡Ese vehículo está ardiendo!"), True)
             return
@@ -361,7 +368,7 @@ class Conduccion:
             return
         if v.ia == "chofer":                                     # tu chófer, que todavía está llegando: para y te recoge
             self._chofer_llega(v)
-        elif self.sis.novatos.preguntar_robo(v, self._entrar_salir):      # si no es tuyo, antes se pregunta (novatos.py, foro 1023)
+        elif self.sis.vehiculo_puerta.al_entrar(v) or self.sis.novatos.preguntar_robo(v, self._entrar_salir):      # si no es tuyo, antes se pregunta (novatos.py, foro 1023)
             return
         if v.ia in ("trafico", "huida") and v.ocupado:
             if abs(v.vel) > 6:
@@ -679,7 +686,7 @@ class Conduccion:
             from . import foro_183c
             foro_183c.menu_viaje(self)
             return
-        if self.chofer_tecla(k):                                 # conduce tu chófer: las teclas de conducir no hacen nada
+        if self.chofer_tecla(k, mayus):                                 # conduce tu chófer: las teclas de conducir no hacen nada
             return
         if self.crucero_tecla(k, mayus) or self.sis.vehiculos_mas.tecla(k, mayus):      # la velocidad fija (ayudas_juego.py) o el cambio manual (vehiculos_mas.py)
             return
@@ -762,7 +769,10 @@ class Conduccion:
 
     def estilo_piloto(self):
         """Cómo conduce el piloto del GPS: normal, prisa, mucha_prisa o temerario (Opciones, o Mayúsculas Y al volante)."""
-        e = self.cfg["piloto_estilo"]
+        if self.chofer_conduce():                                # quien te lleva conduce a su manera, no con tu modo del piloto (foro, 1.8.9)
+            e = self.chofer.get("estilo", "normal")
+        else:
+            e = self.cfg["piloto_estilo"]
         return e if e in ESTILOS_PILOTO else "normal"
 
     def cambiar_estilo_piloto(self):
@@ -918,6 +928,9 @@ class Conduccion:
             objetivo = tope
         else:
             objetivo = min(mo["vel_max"] * 0.85, 21.0) if prisa else min(mo["vel_max"] * 0.6, 14.0)
+            entierro = None if prisa else self.sis.coche_funebre.tope_piloto(v)     # con el ataúd dentro, al paso del cortejo (coche_funebre.py)
+            if entierro is not None:
+                objetivo = min(objetivo, entierro)
         quien = self.chofer["nombre"].split(",")[0] if self.chofer_conduce() else tr("El piloto")
         el_piloto = tr('el piloto') if quien in ('El piloto', tr('El piloto')) else quien
         estado = (prisa, salta, carrera_sin_parar)
@@ -1200,7 +1213,7 @@ class Conduccion:
                 elif not m.dir_valida(i, jj, v.dir):
                     txt += tr(", fin de la vía")
                 self.son("cruce", cat="interfaz", vol=0.5)
-                self.decir(txt + ".", canal="gps")
+                self.decir(txt + ".", canal="cruces_gps")
 
     def _conducir_libre(self, v, dt, t):
         giro = (1 if pygame.K_RIGHT in t else 0) - (1 if pygame.K_LEFT in t else 0)
@@ -1248,7 +1261,7 @@ class Conduccion:
                 if imp > 12:
                     self.danar_jugador(imp * 0.6 * fg, None)
                 self.app.vibrar(min(1.0, imp / 12.0), 0.6, 350)
-                self.decir(tr("¡Te estrellas contra una pared!") if s == "pared" else tr("Fin de la ciudad."))
+                self.decir(tr("¡Te estrellas contra una pared!") if s == "pared" else tr("Fin de la ciudad."), prioridad="urgente")
             v.vel = -v.vel * 0.25
             return
         v.x, v.y = nx, ny
@@ -1432,11 +1445,11 @@ class Conduccion:
                 return
             v.aviso_semaforo = (clave, verde)
             self.son("semaforo_verde" if verde else "semaforo_rojo", cat="interfaz", vol=0.6)
-            self.decir(tr("Semáforo en verde.") if verde else tr("Semáforo en rojo."))
+            self.decir(tr("Semáforo en verde.") if verde else tr("Semáforo en rojo."), prioridad="urgente")
         elif previo[1] != verde:                                 # ha cambiado mientras te acercabas o esperabas
             v.aviso_semaforo = (clave, verde)
             self.son("semaforo_verde" if verde else "semaforo_rojo", cat="interfaz", vol=0.6)
-            self.decir(tr("Se pone en verde.") if verde else tr("Se pone en rojo."))
+            self.decir(tr("Se pone en verde.") if verde else tr("Se pone en rojo."), prioridad="urgente")
 
     def _piloto_semaforo(self, v, freno):
         """El piloto ante el próximo cruce: los metros hasta la línea de parada si tiene que parar, o None si puede pasar.

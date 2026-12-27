@@ -33,7 +33,8 @@ def _empezar(robot, nivel="suave", **opciones):
                    negocios_vida=False, averias_locales=False, desgaste_armas="no", mercado_vivo=False,     # las cuentas de siempre (1.8.5)
                    negocios_vivos=False, ciudad_gente=False, catastrofes=False, sociedad=False, sueno_calidad=False, cronicas=False,
                    contaminacion=False, historias_generadas=False, condena_por_otro=False, infiltrados=False,     # y las de la 1.8.6 (issues 143 y 144)
-                   prestigio_olvido="no", prestigio_tope="cien")     # el prestigio de siempre: hasta 100 y sin olvido (prestigio_vivo.py)
+                   prestigio_olvido="no", prestigio_tope="cien",      # el prestigio de siempre: hasta 100 y sin olvido (prestigio_vivo.py)
+                   politica_municipal="no")          # el ayuntamiento, a veces, sube o baja los impuestos
     valores.update(opciones)
     for k, v in valores.items():
         p.cfg[k] = v
@@ -1158,6 +1159,7 @@ def test_hipoteca_para_una_casa_y_para_un_negocio(robot):
 # ====================================================================== 7. hacer el bien, y las tentaciones
 def test_cada_situacion_de_la_calle_con_cada_salida_bien_y_mal(robot, monkeypatch):
     p = _empezar(robot)
+    robot.app.cfg["devolver_perdido"] = "al_momento"      # en persona, en test_calle_1556.py
     j = p.j
     for b in p.hon_buenas():
         for k, o in enumerate(b["opciones"]):
@@ -1921,6 +1923,7 @@ def test_todo_se_hace_con_el_mando(robot, monkeypatch):
     assert any(c["tipo"] == "personal" for c in j.creditos)
     md.al_juego()
     # una situación de la calle y un asunto pendiente
+    robot.app.cfg["devolver_perdido"] = "al_momento"      # en persona, en test_calle_1556.py
     b = p.hon_buenas()[0]
     p.hon_buena(b)
     md.pulsar("a")
@@ -2303,8 +2306,10 @@ def test_los_tres_caminos_son_viables_y_distintos(mas_juegos):
     assert d["ganado"] > h["ganado"] * 1.5                                    # el delito sigue siendo el dinero rápido...
     assert d["condenas"] > 0 and h["condenas"] == 0                           # ...y el arriesgado
     # el prestigio tiene tope en 100: la doble vida puede llegar a él como la honrada (pasa según el orden del azar de la
-    # simulación); lo que no puede es pasarla, y la fama sí las separa
-    assert h["prestigio"] >= b["prestigio"] > d["prestigio"] and d["fama"] > b["fama"] > h["fama"]
+    # simulación); lo que no puede es pasarla. Al delincuente cada detención le baja la fama, así que en ella queda por
+    # encima de la doble vida o muy cerca (con seis semillas, de 60 a 72 y de 60 a 66); le separan los barrios y las detenciones
+    assert h["prestigio"] >= b["prestigio"] > d["prestigio"] and b["fama"] > h["fama"] and d["fama"] > b["fama"] - 12
+    assert d["barrios"] > b["barrios"] and d["detenciones"] > b["detenciones"]
     assert h["patrimonio"] > 5000                                             # y el honrado prospera de verdad, más despacio
 
 
@@ -2339,3 +2344,30 @@ def test_los_formularios_nuevos_del_editor_pasan_la_revision_de_teclado(wxapp):
         assert not problemas, (esq, informe(problemas))
         dlg.Destroy()
     marco.Destroy()
+
+
+def test_en_el_puesto_mas_alto_la_evaluacion_buena_no_promete_ascensos(robot, monkeypatch):
+    """Con el último puesto del contrato (jefe de taller, gerente...), «Sigue así y hablaremos de un ascenso» no tiene
+    sentido: no hay más arriba. Debajo, las frases de siempre."""
+    p = _empezar(robot)
+    j = p.j
+    p.hon_firmar(_empleo(p, "hosteleria"))
+    ct = j.contrato
+    ct["caracter"] = "justo"
+    _Fijo(monkeypatch, 0.5)
+    vistas = []
+    frase = H.AJ.frase
+    monkeypatch.setattr(H.AJ, "frase", lambda k, *a, **kw: (vistas.append(k), frase(k, *a, **kw))[1])
+
+    def periodo():
+        for _ in range(4):
+            _jornada(p, "camarero")
+            _dias(robot)
+        _dias(robot, max(0, ct["fin"] - p.dia))
+    periodo()
+    assert "frases_eval_buena" in vistas and "frases_eval_buena_tope" not in vistas
+    ct["puesto"] = len(p.hon_empleo()["puestos"]) - 1         # arriba del todo
+    vistas.clear()
+    periodo()
+    assert "frases_eval_buena_tope" in vistas and "frases_eval_buena" not in vistas
+    assert all("ascenso" not in x for x in H.AJ.lista("frases_eval_buena_tope"))

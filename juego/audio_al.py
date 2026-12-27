@@ -440,10 +440,11 @@ class MezcladorAL(Mezclador):
         c._g = None
         return c
 
-    def actualizar(self):
+    def actualizar(self, dt=1 / 60):
         self.vigilar()
         with self._lock:
             lista = list(self.canales)
+        self.avanzar_fundidos(lista, dt)
         voz_grabada = any(c.nombre == "_voz_escena" and c.activo for c in lista)
         objetivo = .45 if self.atenuar and (voz_grabada or time.time() < self.duck_hasta) else 1.
         self.duck += (objetivo - self.duck) * (0.35 if objetivo < self.duck else 0.08)

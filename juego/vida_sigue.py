@@ -56,11 +56,21 @@ AJR = Ajustes("ropa_olor", {
     "barro_cantidad": 4, "barro_cada": 5, "visible": 30, "comentario_prob": 30, "trato_pct": 30, "policia_prob": 20, "policia_metros": 14,
     "policia_cada": 30, "sangre_umbral": 40, "desgaste_dia": 2, "desgaste_lavado": 3, "gastada": 80, "lavanderia_precio": 8, "lavado_horas": 1,
     "suave": 0.5, "realista": 1.0, "olor_metros": 4, "perfume_horas": 6, "perfume_trato": 3,
+    "renovar_desde": 40, "zurcir_desde": 40, "zurcir_casa": 25, "zurcir_minimo": 45, "zurcir_horas": 1, "arreglo_sastre": 60, "arreglo_minimo": 15,
+    "arreglo_pct": 30, "arreglo_precio_min": 8, "donar_animo": 2,
 }, {
     "suelos_barro": ["hierba", "arena"], "lugares_lavanderia": ["lavanderia"],
     "frases_lavar": [tr("Pones la lavadora con todo lo tuyo. Una hora después, la ropa huele a limpio.")],
     "frases_lavanderia": [tr("Echas las monedas, esperas con una revista vieja y sacas la ropa limpia y caliente.")],
     "frases_gastada": [tr("Esa ropa ya está muy gastada: se le notan los años. Quizás toca otra.")],
+    "frases_gastada_aviso": [tr("La ropa que llevas ya está muy gastada y se nota. Zúrcela en casa, desde Tu ropa, llévala a arreglar a la sastrería o cómprala nueva en una tienda de ropa.")],
+    "frases_renovar": [tr("Estrenas {prenda}. La gastada se queda en el contenedor de ropa usada de la tienda.")],
+    "frases_zurcir": [tr("Aguja, hilo y paciencia: zurces {prenda} donde más se notaba. No queda nueva, pero ya no da pena.")],
+    "frases_arreglo": [tr("Te arreglan {prenda}: costuras nuevas, los bajos y los codos repasados. Queda casi como nueva.")],
+    "frases_tirar": [tr("Metes {prenda} en una bolsa y a la basura. Ya no es tuya.")],
+    "frases_donar": [tr("Lo dejas bien doblado para quien lo necesite. Te dan las gracias, y sales con buen sabor de boca.")],
+    "lugares_arreglos": ["sl_ropa", "mf_ropa", "ropa_pb"], "tipos_donar": ["ong", "ropa"],
+    "sonidos_zurcir": ["zurcir_ropa"], "sonidos_arreglo": ["zurcir_ropa"], "sonidos_donar": ["ropa_donar"],      # ropa_usada.py
     "frases_olisquea": [tr("Un vigilante olisquea el aire y se vuelve hacia donde estás. Te ha olido antes de verte.")],
     "frases_perfume": [tr("Unas gotas de perfume. Te sientes otra persona: la gente lo notará un rato.")],
     "frases_policia_sangre": [tr("Un agente se fija en la mancha de sangre de tu ropa y se lleva la mano a la radio.")],
@@ -71,10 +81,10 @@ AJR = Ajustes("ropa_olor", {
     "frases_sangre_defensa": [tr("Un agente se fija en la sangre de tu ropa. Le cuentas que te atacaron y te defendiste; lo apunta y te deja ir."),
                               tr("«¿Y esa sangre?» Explicas a un agente que alguien fue a por ti primero. Te mira un momento y asiente.")],
 }, cero=("comentario_prob", "trato_pct", "policia_prob", "desgaste_dia", "desgaste_lavado", "lavanderia_precio", "lavado_horas", "olor_metros",
-         "perfume_trato", "barro_cantidad"))
+         "perfume_trato", "barro_cantidad", "zurcir_minimo", "zurcir_horas", "arreglo_minimo", "arreglo_precio_min", "donar_animo"))
 
 AJV = Ajustes("envejecer", {
-    "edad_inicial": 32, "edad_azar": 4, "despacio_dias": 60, "normal_dias": 30, "madura": 50, "mayor": 65, "anciano": 80,
+    "edad_inicial": 32, "edad_azar": 4, "despacio_dias": 56, "normal_dias": 28, "madura": 50, "mayor": 65, "anciano": 80,
     "velocidad_mayor": 0.95, "velocidad_anciano": 0.9, "notario_precio": 300, "herencia_habilidad": 0.5, "duelo_dias": 4, "duelo_animo": 6,
     "relevo_estres": 50, "relevo_salud_max": 100, "relevo_animo": 55, "relevo_peso": 45, "relevo_peso_anio": 0.3, "relevo_forma": 50,
     "relevo_forma_anio": 0.5, "relevo_cuerpo_azar": 6, "herencia_afinidad": 0.4, "herencia_afinidad_max": 30,
@@ -417,7 +427,7 @@ class VidaSigue:
         if manchas:
             partes.append(tr("Llevas la ropa manchada de {l}.").format(l=", ".join(manchas)))
         if _num(e.get("g")) >= AJR("gastada"):
-            partes.append(tr("La ropa está muy gastada."))
+            partes.append(tr("La ropa está muy gastada: se zurce en casa, se arregla en la sastrería o se compra nueva."))
         if self.vs_perfumado():
             partes.append(tr("Llevas perfume."))
         return " ".join(partes)
@@ -531,21 +541,86 @@ class VidaSigue:
     def _vs_dias_anio(self):
         return max(1, AJV.entero("normal_dias") if self.cfg["envejecer"] == "normal" else AJV.entero("despacio_dias"))
 
-    def _vs_dia_edad(self):
-        if not envejecer_activo(self):
+    def vs_anios_pasados(self):
+        """Los años que han pasado para los adultos desde que el juego lleva la cuenta: los que cumplen tu pareja y la
+        gente de tu vida. Una partida de antes empieza en cero: nadie cumple de golpe los años que no se contaron."""
+        return _num(self.mv().get("anios"), 0.0)
+
+    def vs_edad_de(self, pers):
+        """Los años de una persona de tu vida (tu pareja, alguien que conoces): los de sus datos y los que han pasado. Si ya
+        ha celebrado el cumpleaños de este año, el que cumplió ese día ya cuenta (_vs_cumplen_hoy)."""
+        cumplidos = (self.mv().get("cumplidos") or {}).get(str(pers.get("id")), 0)
+        return int(_num(pers.get("edad"), AJV("edad_inicial"))) + max(int(self.vs_anios_pasados()), int(_num(cumplidos)))
+
+    def _vs_cumplen_hoy(self):
+        """Quien celebra hoy su cumpleaños tiene desde hoy un año más: antes la edad subía otro día cualquiera, cuando se
+        completaba el año de los adultos (foro, 1.8.9). Nunca va más de un año por delante de esa cuenta."""
+        if not gustos_activo(self) or not envejecer_activo(self):
             return
+        for clave, _nombre, pers, social in self.vs_gente():
+            if social and pers.get("id") and self.vs_cumple_en(clave) == 0:
+                self.mv().setdefault("cumplidos", {})[str(pers["id"])] = int(self.vs_anios_pasados()) + 1
+
+    def _vs_crecido(self, dias):
+        """Los años que ha crecido en esos días el hijo que más ha crecido, con lo que de verdad ha crecido cada uno (también
+        el día en que nace o en que cumple los dieciocho). Deja apuntado en cada hijo lo crecido, para la próxima vez."""
+        ritmo = max(0.01, self.fam_ritmo())
+        mas = 0.0
+        for h in self.fam_hijos():
+            ahora = self.fam_edad_dias(h)
+            antes = min(ahora, _num(h.get("dias_vistos"), max(0.0, ahora - dias / ritmo)))
+            h["dias_vistos"] = ahora
+            mas = max(mas, self.fam_anios_exactos(h, ahora) - self.fam_anios_exactos(h, antes))
+        return mas
+
+    def _vs_anios_en(self, dias):
+        """Los años que pasan para los adultos en esos días. Con la opción «El paso del tiempo en la familia» en todos al
+        mismo ritmo (de serie), mientras crece un hijo menor de edad, los que crece él: si cumple diez años, tú y tu pareja
+        también. Si no, o con los hijos más deprisa, al ritmo de Envejecer."""
+        normal = dias / self._vs_dias_anio()
+        crecido = self._vs_crecido(dias)
+        if self.cfg["familia_tiempo"] == "juntos" and self.fam_activa():
+            return max(normal, crecido)
+        return normal
+
+    def _vs_dia_edad(self):
         d = self.mv()
+        if not envejecer_activo(self):
+            d["edad_visto"] = self.dia                           # sin envejecer no se acumula nada para luego
+            self._vs_crecido(0)                                  # ni lo que crecen los hijos
+            return
         edad = self.vs_edad()
-        if self.dia - int(d.get("edad_dia", self.dia)) >= self._vs_dias_anio():
-            d["edad"] = edad = edad + 1
-            d["edad_dia"] = self.dia
-            self.son("cumple_aviso", cat="interfaz", vol=0.5)
-            t = AJV.frase("frases_cumple", edad=edad)
-            for umbral, clave in ((AJV("anciano"), "frases_anciano"), (AJV("mayor"), "frases_mayor"), (AJV("madura"), "frases_madura")):
-                if edad == int(umbral):
-                    t += " " + AJV.frase(clave)
-                    break
-            self.decir(quien_es(t))
+        if "edad_visto" not in d:                                # una partida de antes: lo que llevaba desde su último cumpleaños, al ritmo de Envejecer
+            d["edad_frac"] = max(0.0, self.dia - int(_num(d.get("edad_dia"), self.dia))) / self._vs_dias_anio()
+            d["edad_visto"] = self.dia
+        dias = max(0, self.dia - int(_num(d.get("edad_visto"), self.dia)))
+        d["edad_visto"] = self.dia
+        anios = self._vs_anios_en(dias)                          # con cero días, solo apunta lo crecido por los hijos
+        d["anios"] = self.vs_anios_pasados() + anios
+        self._vs_hijos_mayores()                                 # quien cumple hoy los dieciocho, con los años de hoy ya contados
+        frac = _num(d.get("edad_frac"), 0.0) + anios
+        n = int(frac + 1e-9)                                     # un año que llega por sumas de decimales no se queda en 0,9999
+        d["edad_frac"] = frac - n
+        if n <= 0:
+            return
+        d["edad"] = edad + n
+        d["edad_dia"] = self.dia
+        self.son("cumple_aviso", cat="interfaz", vol=0.5)
+        t = AJV.frase("frases_cumple", edad=edad + n)
+        for umbral, clave in ((AJV("anciano"), "frases_anciano"), (AJV("mayor"), "frases_mayor"), (AJV("madura"), "frases_madura")):
+            if edad < int(umbral) <= edad + n:
+                t += " " + AJV.frase(clave)
+                break
+        self.decir(quien_es(t))
+
+    def _vs_hijos_mayores(self):
+        """Apunta, a cada hijo que ya es mayor de edad, en qué punto de los años de los adultos cumplió la mayoría: desde
+        ahí cumple años con los adultos (vs_anios_hijo). Al de una partida de antes, con los años que ya llevaba."""
+        for h in self.fam_hijos():
+            if "anios_18" not in h and self.fam_es_adulto(h):
+                a = self.fam_anios(h)
+                extra = int(max(0.0, self.fam_edad_dias(h) - self.fam_dias_para(a)) / self._vs_dias_anio())
+                h["anios_18"] = self.vs_anios_pasados() - extra
 
     def vs_factor_velocidad(self):
         """Con los años, algo más despacio a pie. Nunca impide jugar."""
@@ -580,9 +655,11 @@ class VidaSigue:
         return [(c["clave"], c["nombre"]) for c in self.vs_candidatos()]
 
     def vs_anios_hijo(self, h):
-        """Los años de un hijo: los de su etapa y, ya mayor de edad, los que cumple después si se envejece."""
+        """Los años de un hijo: los de su etapa y, ya mayor de edad, los que cumple después con los adultos si se envejece."""
         a = self.fam_anios(h)
         if self.fam_es_adulto(h) and envejecer_activo(self):
+            if "anios_18" in h:
+                return a + int(max(0.0, self.vs_anios_pasados() - _num(h.get("anios_18"), 0.0)) + 1e-9)
             a += int(max(0.0, self.fam_edad_dias(h) - self.fam_dias_para(a)) / self._vs_dias_anio())
         return a
 
@@ -598,7 +675,7 @@ class VidaSigue:
         pers = self.persona_social(self.j.pareja) if self.j.pareja else None
         if pers:
             out.append({"clave": "p:" + self.j.pareja, "nombre": pers["nombre"], "genero": pers.get("genero", "h"),
-                        "edad": int(_num(pers.get("edad"), AJV("edad_inicial"))), "que": tr("tu pareja")})
+                        "edad": self.vs_edad_de(pers), "que": tr("tu pareja")})
         if not hijos and hasattr(self, "sis") and hasattr(self.sis, "familia_prota"):
             fp = self.sis.familia_prota
             for x in fp.hermanos_adultos():
@@ -735,7 +812,7 @@ class VidaSigue:
 
     # lo que es de la persona, no de la herencia: quien sigue empieza con lo suyo, que es lo de una partida nueva
     PERSONAL = ("hambre", "sueno", "sed", "suciedad", "its", "efectos", "adiccion", "ultima_dosis", "lesion", "foco", "gimnasio_dia", "cafeina",
-                "blindaje", "agachado", "estrellas", "puntos_busqueda", "antecedentes", "justicia", "carne_puntos", "cargos_helicoptero", "alias",
+                "proteccion", "agachado", "estrellas", "puntos_busqueda", "antecedentes", "justicia", "carne_puntos", "cargos_helicoptero", "alias",
                 "titulos", "universidad", "biblioteca", "contrato", "policia", "iglesia", "quedadas", "peticion_pareja", "mudanza", "convive_hoy",
                 "ropa", "calzado", "accesorios", "arma_guardada")
 
@@ -804,7 +881,7 @@ class VidaSigue:
             if apellido and nombre_pila.endswith(" " + apellido):          # «Lucía Ferrer» lleva ya el apellido: el nombre es «Lucía»
                 nombre_pila = nombre_pila[:-len(apellido) - 1]
             nuevo = {"nombre": nombre_pila, "genero": pers.get("genero", "h")}
-            edad = int(_num(pers.get("edad"), edad))
+            edad = self.vs_edad_de(pers) if pers.get("edad") not in (None, "") else edad
             aspecto = pers.get("aspecto") if isinstance(pers.get("aspecto"), dict) else {}
             j.relaciones.pop(pid, None)
             j.pareja = ""
@@ -835,6 +912,8 @@ class VidaSigue:
         # lo que no le toca a quien sigue, se va con quien lo hereda
         if (t.get("casas") or relevo) != relevo:
             j.propiedades = [i for i in j.propiedades if not (self.lug(i) and self.lug(i).tipo == "casa")]
+        if relevo.startswith("h:"):
+            self.sis.casa_hijos.heredar(relevo[2:])              # la casa que le habían dado es suya, diga lo que diga el testamento
         if (t.get("negocios") or relevo) != relevo:
             j.propiedades = [i for i in j.propiedades if not (self.lug(i) and self.lug(i).tipo == "negocio")]
         if (t.get("dinero") or relevo) != relevo:
@@ -853,13 +932,14 @@ class VidaSigue:
         for k in self.PERSONAL:                                  # su propio cuerpo, su ropa, su historial y su vida
             if hasattr(base, k):
                 setattr(j, k, getattr(base, k))
+        j.tiendas_casa.calzado, j.tiendas_casa.roto_dicho = {}, []      # y su calzado, sin gastar (ropa_usada.py)
         j.salud_max = float(AJV("relevo_salud_max"))
         j.salud = j.salud_max
         j.animo = float(AJV("relevo_animo"))
         j.nivel_aviso = 0
         j.stats["generacion"] = int(j.stats.get("generacion", 0)) + 1
         antepasados = d.get("antepasados") if isinstance(d.get("antepasados"), list) else []
-        d.update(edad=edad, edad_dia=self.dia, pens={}, habitos={}, afronta={}, secuelas={}, ofrecidos=[], snap={},
+        d.update(edad=edad, edad_dia=self.dia, edad_frac=0.0, edad_visto=self.dia, pens={}, habitos={}, afronta={}, secuelas={}, ofrecidos=[], snap={},
                  estres=AJV("relevo_estres"), testamento=None, ropa={}, cotilleos=[], hoy_citas=[], crisis_n=0, crisis_dia=-99,
                  antepasados=antepasados + [{"nombre": difunto, "genero": antes["genero"], "edad": antes["edad"], "dia": self.dia, "parentesco": parentesco}],
                  duelo={"difunto": difunto, "hasta": self.dia + AJV.entero("duelo_dias")})
@@ -1057,13 +1137,14 @@ class VidaSigue:
             return
         self._vs_dia_cumples()
         self._vs_dia_edad()
+        self._vs_cumplen_hoy()
         self._vs_dia_duelo()
         if ropa_activa(self):
             e = self.vs_ropa()
             antes = _num(e.get("g"))
             e["g"] = min(100.0, antes + AJR("desgaste_dia") * self._vs_factor())
             if antes < AJR("gastada") <= e["g"]:
-                self.decir(quien_es(AJR.frase("frases_gastada")))
+                self.decir(quien_es(AJR.frase("frases_gastada_aviso")))      # con dónde se arregla (ropa_usada.py)
 
 
 class MenuMuerte(Menu):

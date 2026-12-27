@@ -6,7 +6,7 @@ import sys
 import pygame
 
 from . import NOMBRE, VERSION, rutas, voz_macos
-from . import menus_juego, mundo, opciones_propias, packs, registro, sintesis
+from . import menus_juego, mundo, opciones_dep, opciones_propias, packs, registro, sintesis
 from .audio import Mezclador
 from .config import Config
 from .mando import Mando
@@ -105,9 +105,12 @@ class App:
         self.voz = Voz(self.cfg["voz_sapi"], muda=pruebas)
         self.voz.cfg = self.cfg                             # para la opción del historial
         from . import voces as _voces
+        opciones_dep.usar_app(self)                         # para las opciones que abren su propio menú
         _voces.usar_config(self.cfg)                        # el idioma de las voces grabadas sale de las opciones
         if not pruebas:
             from . import voces
+            if os.path.isdir(voces.carpeta_puente()):         # son miles de archivos y tarda: que no parezca colgado (1.8.9)
+                self.voz.decir(tr('{NOMBRE}. Cargando, espera un momento.').format(NOMBRE=(NOMBRE)), True)
             voces.recoger_puente()                            # las voces que llegan tras actualizar desde una versión anterior
             voces.limpiar_antigua()                           # la carpeta de voces de las versiones anteriores ya no se usa
             voces.quitar_sin_idioma()                         # y las carpetas de historia sin idioma, de antes de la 1.7.2
@@ -118,6 +121,7 @@ class App:
             actualizador.anotar_mods_de_serie()               # cómo vienen los mods de serie, para no pisar los que cambies (issue 119)
         from . import audio_al
         self.mez = audio_al.crear(self.cfg, pruebas)          # el motor envolvente si se ha elegido y se puede; si no, el clásico
+        self.voz.por_donde = lambda: self.mez.nombre_salida   # las voces de Windows, por la misma salida que el juego (1.8.9)
         self.aplicar_volumenes()
         self.pila = []
         self.subtitulo = None                                # (escena, frase): lo que dice la escena abierta, para la ventana (menus.Dialogo, 1.8.4)
@@ -221,8 +225,9 @@ class App:
         kw.setdefault("cat", "interfaz")
         return self.mez.sonar(nombre, **kw)
 
-    def decir(self, texto, interrumpir=False, guardar=True, entero=None):
-        """Con `entero`, lo que se dice siempre entero aunque la voz vaya con poco detalle (voz.resumir)."""
+    def decir(self, texto, interrumpir=False, guardar=True, entero=None, prioridad="normal"):
+        """Con `entero`, lo que se dice siempre entero aunque la voz vaya con poco detalle (voz.resumir). `prioridad` («urgente»,
+        «normal» o «secundario») dice qué va antes cuando hay prisa, si se ha elegido (voz_turnos.py)."""
         self.voz.detalle = self.cfg["detalle_voz"]
         # En segundo plano, con la opción de serie, no habla: no interrumpe a tu lector en otra ventana. Lo dicho va igual
         # al historial, así que al volver lo repasas con Re Pág.
@@ -232,7 +237,7 @@ class App:
             texto = md.textos_fuera(texto)                       # en una pantalla aparte, con mando: sus botones en vez de las teclas (1.8.4)
             if isinstance(entero, str):
                 entero = md.textos_fuera(entero)
-        self.voz.decir(texto, interrumpir, guardar, hablar=hablar, entero=entero)
+        self.voz.decir(texto, interrumpir, guardar, hablar=hablar, entero=entero, prioridad=prioridad)
 
     def decir_menu(self, texto, entero=None):
         """Lo que se lee al abrir un menú o al moverse por él: se vuelve a oír volviendo, así que no llena el historial.
@@ -280,6 +285,9 @@ class App:
                 deseada = p.estado_musica()
         self.ambiente.actualizar(dt, deseada, self.cfg["vol_ambiente_musical"] * 0.7)
         self.radio.actualizar(dt)
+        if self.radio.aviso:
+            texto, self.radio.aviso = self.radio.aviso, ""
+            self.decir(texto)
 
     def vibrar(self, grave, agudo, ms):
         self.mando.vibrar(grave, agudo, ms)
@@ -472,7 +480,7 @@ class App:
             if getattr(self, "act_aviso", None) is not None or getattr(self, "comp_aviso", 0):
                 from . import menus_actualizar
                 menus_actualizar.paso(self)
-        self.mez.actualizar()
+        self.mez.actualizar(dt)
 
     def inyectar(self, key, mod=0, unicode="", soltar=True):
         """Simula una pulsación (pruebas automáticas)."""

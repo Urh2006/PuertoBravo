@@ -332,7 +332,8 @@ ESQUEMAS = {
         c("favor", tr("El favor que se le hace"), ayuda=tr("Lo que haces por ellos, como frase: Echas una mano en la lonja. Vacío, no se puede.")),
         c("favor_euros", tr("Lo que cuesta el favor"), "entero", tr("En euros."), minimo=0, maximo=100000, defecto=0),
         c("favor_horas", tr("Horas que lleva el favor"), "decimal", minimo=0, maximo=24, defecto=1),
-        c("frases_saludo", tr("Cómo te saludan si te aprecian"), "textos", tr("Una por línea; se dice una al azar.")),
+        c("frases_saludo", tr("Cómo te saludan si te aprecian"), "textos", tr("Una por línea; se dice una al azar. La que solo valga a unas horas, con ellas delante, desde y hasta: 9-13|Una señora "
+                                                                                 "a la salida de misa te da los buenos días. También de noche: 21-2|. Sin horas, vale siempre.")),
     ]},
 }
 SECCIONES = [("testigos_corren", tr("Los testigos que corren: números y frases"), "ajuste_testigos"),

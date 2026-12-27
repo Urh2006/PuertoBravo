@@ -6,6 +6,7 @@ perros_guardia.py.
 import random
 
 from . import gente
+from . import mascotas_escapan as ME
 from . import mascotas_hogar as H
 from . import menus_extra
 from . import perros
@@ -72,7 +73,7 @@ def _mudar(p, que, nombre, sexo, refrescar):
 def opcion_movil(p):
     """La entrada del móvil: tus animales, si tienes alguno."""
     j, st = p.j, p.j.mascotas_mas
-    if not (j.perro or (H.activo(p) and (st.gato or st.perros))):
+    if not (j.perro or ME.fugados(p) or (H.activo(p) and (st.gato or st.perros))):
         return []
     return [Opcion(lambda: tr("Tus animales: dónde está cada uno"), lambda: menu(p),
                    ayuda=tr("Tu perro, tu gato y los perros que guardan tus sitios: dónde está cada uno, en qué casa vive y qué guarda. Desde aquí los cambias de casa o de sitio, "
@@ -115,6 +116,7 @@ def ops(p, refrescar):
     for f in list(PG.lista(p)) if H.activo(p) else []:
         lista.append(Opcion(lambda f=f: PG.estado_txt(p, f), lambda f=f: menu_guardian(p, f, refrescar),
                             ayuda=tr("Un perro tuyo que guarda un sitio. Intro abre lo que puedes hacer con él.")))
+    lista += ME.opciones_movil(p, lambda: _gps_protectora(p))
     if H.vecino_puede(p) and H.hay_animales(p):
         if st.vecino:
             lista.append(Opcion(lambda: tr("{v} cuida de tus animales por {e} euros al día. Intro: ya no hace falta").format(v=st.vecino.get("nombre", ""), e=AJ.entero("vecino_precio")),
@@ -128,6 +130,19 @@ def ops(p, refrescar):
     if not lista:
         lista.append(Opcion(tr("No tienes animales."), ayuda=tr("En la protectora se adoptan perros y gatos.")))
     return lista
+
+
+def _gps_protectora(p):
+    """Marca la protectora más cercana: la de esta localidad, si la hay."""
+    ls = [l for l in p.lugares.values() if l.tipo == "protectora"]
+    if not ls:
+        p.app.decir(tr("No hay ninguna protectora cerca."), True)
+        return
+    x, y = p.pos()
+    l = min(ls, key=lambda l: (l.mapa != p.mundo.id, (l.x - x) ** 2 + (l.y - y) ** 2))
+    while len(p.app.pila) > 1 and p.app.pila[-1] is not p:
+        p.app.pila.pop()
+    p.gps_a_lugar(l)
 
 
 def guardar_compa(p, refrescar):

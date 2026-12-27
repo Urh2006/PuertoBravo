@@ -6,6 +6,12 @@ devuelves en cualquier parada de taxis, aparcado junto a ella o montado en él, 
 destrozado, la fianza se pierde. Subirte a él nunca es robarlo. Con no, como antes: te lo dejan aparcado en la calle, sin
 fianza, y lo usas mientras quieras.
 
+Los demás taxis que alquila la parada, como el eléctrico (campo «vehiculos_oficio» del lugar), van igual.
+
+El alquiler es por días (opción «El taxi y la grúa alquilados se pagan por días», alquiler_oficio_dias; de serie, sí): cada
+medianoche se cobra otro, de lo que llevas encima o del banco. Si no llega, se lo llevan con la fianza; si vas montado, en
+cuanto te bajes. Con no, se paga una vez.
+
 La grúa (issue 224), con la opción «Alquilar una grúa con sus llaves» (de serie, sí): en un negocio de grúas que no es
 tuyo (los de «especial» gruas en los datos, como Grúas y Depósito Hierro) pagas el alquiler y la fianza, te dan las llaves
 y sales con la grúa ya haciendo el servicio; la devuelves en cualquier negocio de grúas, igual que el taxi. Con no, la grúa
@@ -18,6 +24,7 @@ alquiler_grua y fianza_grua). La fianza de los dos se guarda con el vehículo en
 from .i18n import tr
 from .formato import euros
 from .menus import Opcion
+from .subsistemas import Subsistema, registrar
 
 METROS_DEVOLVER = 40              # el taxi tiene que estar así de cerca de la parada para devolverlo
 
@@ -39,6 +46,67 @@ def taxis_alquilados(p):
     return alquilados(p, "taxi")
 
 
+def por_dias(p):
+    return bool(p.cfg["alquiler_oficio_dias"])
+
+
+def _precio_txt(p, precio):
+    """«40 euros al día», o «40 euros» si se paga una vez."""
+    return tr("{euros} al día").format(euros=euros(precio)) if por_dias(p) else euros(precio)
+
+
+def _ayuda_dias(p):
+    return " " + tr("Cada medianoche que lo tengas se paga otro día.") if por_dias(p) else ""
+
+
+@registrar
+class AlquilerOficio(Subsistema):
+    """Lo que cuesta cada día que tienes el taxi o la grúa, y que se los lleven si no lo pagas."""
+    nombre = "alquiler_oficio"
+
+    def conectar(self, eventos):
+        eventos.escuchar("dia_nuevo", self._al_dia)
+        eventos.escuchar("tiempo", self._al_tiempo)
+        self._por_recoger = []
+
+    def _al_dia(self, dia):
+        p = self.p
+        if p.en_servidor or not por_dias(p):
+            return
+        for v in alquilados(p, "taxi") + alquilados(p, "grua"):
+            if v in self._por_recoger:
+                continue
+            grua = v.modelo.get("trabajo") == "grua"
+            precio = max(0, int(p.precio("alquiler_grua", 60) if grua else p.precio("alquiler_taxi", 40)))
+            if p.j.dinero + p.j.banco >= precio:
+                encima = min(precio, max(0, p.j.dinero))
+                p.j.dinero -= encima
+                p.j.banco -= precio - encima
+                p.decir((tr("Otro día de alquiler de la grúa: {precio}. Devuélvela cuando no la uses.") if grua
+                         else tr("Otro día de alquiler del taxi: {precio}. Devuélvelo cuando no lo uses.")).format(precio=euros(precio)))
+            elif p.j.veh is v:
+                self._por_recoger.append(v)
+                p.decir(tr("No te llega para otro día de alquiler: en cuanto te bajes, se llevan el vehículo y se quedan con la fianza."))
+            else:
+                self._recoger(v)
+
+    def _al_tiempo(self, minutos, dt=0.0):
+        for v in [v for v in self._por_recoger if self.p.j.veh is not v]:
+            self._por_recoger.remove(v)
+            self._recoger(v)
+
+    def _recoger(self, v):
+        p = self.p
+        if v.muerto or v not in p.vehiculos:
+            return
+        if p.trabajo and p.trabajo.get("veh") is v:
+            p.terminar_trabajo(tr("Fin del servicio."))
+        v.fianza_taxi = 0
+        p.quitar_vehiculo(v)
+        p.decir(tr("Se han llevado {vehiculo} de alquiler por no pagar el día. Se quedan con la fianza.").format(
+            vehiculo=tr("la grúa") if v.modelo.get("trabajo") == "grua" else tr("el taxi")))
+
+
 def opciones_parada(p, l, cerrar):
     """Lo del taxi alquilado en el menú de una parada de taxis: alquilarlo con sus llaves y devolverlo."""
     if not con_llaves(p):
@@ -50,14 +118,18 @@ def opciones_parada(p, l, cerrar):
                           ayuda=tr("Devuelves las llaves y te devuelven la fianza. El taxi tiene que estar aquí: aparcado junto a la parada, o montad[o|a] en él. "
                                    "Si estabas trabajando con él, se termina el servicio.")))
     precio, f = p.precio("alquiler_taxi", 40), fianza(p)
-    ops.append(Opcion(tr("Alquilar un taxi con sus llaves y empezar a trabajar de taxista: {precio}, más {fianza} de fianza").format(precio=euros(precio), fianza=euros(f)),
-                      lambda: alquilar(p, l, cerrar),
-                      ayuda=tr("Te dan las llaves de un taxi aparcado en la puerta, te subes y empiezas a hacer carreras al momento: subirte no es robarlo. "
-                               "La J termina el servicio. Cuando acabes, devuélvelo en cualquier parada de taxis y te devuelven la fianza; si lo destrozas, la pierdes.")))
+    ayuda = tr("Te dan las llaves de un taxi aparcado en la puerta, te subes y empiezas a hacer carreras al momento: subirte no es robarlo. "
+               "La J termina el servicio. Cuando acabes, devuélvelo en cualquier parada de taxis y te devuelven la fianza; si lo destrozas, la pierdes.") + _ayuda_dias(p)
+    ops.append(Opcion(tr("Alquilar un taxi con sus llaves y empezar a trabajar de taxista: {precio}, más {fianza} de fianza").format(precio=_precio_txt(p, precio), fianza=euros(f)),
+                      lambda: alquilar(p, l, cerrar), ayuda=ayuda))
+    for mo in p.otros_vehiculos_oficio(l, "taxi"):
+        ops.append(Opcion(tr("Alquilar {nombre} con sus llaves y empezar a trabajar de taxista: {precio}, más {fianza} de fianza").format(
+            nombre=mo["nombre"].lower(), precio=_precio_txt(p, precio), fianza=euros(f)),
+            lambda mo=mo: alquilar(p, l, cerrar, mo["id"]), ayuda=" ".join(x for x in (mo.get("desc"), ayuda) if x)))
     return ops
 
 
-def alquilar(p, l, cerrar):
+def alquilar(p, l, cerrar, modelo="taxi"):
     j = p.j
     if taxis_alquilados(p):
         p.app.son("error")
@@ -73,7 +145,7 @@ def alquilar(p, l, cerrar):
         p.salir_vehiculo(forzado=True)
     x, y, d = p.mundo.plaza_junto_a(l)
     p._despejar_plaza(x, y)
-    v = p.crear_vehiculo("taxi", x, y, d, "aparcado")
+    v = p.crear_vehiculo(modelo, x, y, d, "aparcado")
     v.cerrado = False
     v.propio = True                                              # con sus llaves: subirte no es robarlo
     v.alquilado = True                                           # no es tuyo para venderlo en un desguace
@@ -144,10 +216,10 @@ def opciones_gruas(p, l, cerrar):
                           ayuda=tr("Devuelves las llaves y te devuelven la fianza. La grúa tiene que estar aquí: aparcada en la puerta, o montad[o|a] en ella. "
                                    "Si llevas un coche enganchado, suéltalo antes. Si estabas trabajando con ella, se termina el servicio.")))
     precio, f = p.precio("alquiler_grua", 60), fianza_grua(p)
-    ops.append(Opcion(tr("Alquilar una grúa con sus llaves y empezar a trabajar: {precio}, más {fianza} de fianza").format(precio=euros(precio), fianza=euros(f)),
+    ops.append(Opcion(tr("Alquilar una grúa con sus llaves y empezar a trabajar: {precio}, más {fianza} de fianza").format(precio=_precio_txt(p, precio), fianza=euros(f)),
                       lambda: alquilar_grua(p, l, cerrar),
                       ayuda=tr("Te dan las llaves de una grúa aparcada en la puerta, te subes y empiezas el servicio de grúa al momento: subirte no es robarla. "
-                               "La J termina el servicio. Cuando acabes, devuélvela en cualquier negocio de grúas y te devuelven la fianza; si la destrozas, la pierdes.")))
+                               "La J termina el servicio. Cuando acabes, devuélvela en cualquier negocio de grúas y te devuelven la fianza; si la destrozas, la pierdes.") + _ayuda_dias(p)))
     return ops
 
 
@@ -217,3 +289,11 @@ def opcion_grua(si_no):
                     "la devuelves en cualquier negocio de grúas, aparcada en la puerta o montado en ella, y te devuelven la fianza; si la destrozas, la pierdes. "
                     "Con no, como antes: la grúa solo se tiene comprando el negocio de grúas o un taller. En un servidor en línea no se alquila, porque el negocio "
                     "de grúas es solo sin conexión. Los precios, en el editor de mods."))
+
+
+def opcion_dias(si_no):
+    """En Opciones, junto a las del taxi y la grúa (menus_opciones.py)."""
+    return si_no("alquiler_oficio_dias", tr("El taxi y la grúa alquilados se pagan por días"),
+                 tr("Con sí, que es lo de serie, cada medianoche que tengas un taxi o una grúa de alquiler se cobra otro día, de lo que llevas encima o del banco. Si no te "
+                    "llega, se los llevan y pierdes la fianza; si vas montado, en cuanto te bajes. Con no, se paga una sola vez y los tienes hasta que los devuelvas. "
+                    "Vale para los que se alquilan con sus llaves. En un servidor en línea no hay días de alquiler."))

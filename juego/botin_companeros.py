@@ -193,6 +193,9 @@ def recoger_objeto(p, actor, o):
             j.armas[a["id"]]["reserva"] += n
     if o in p.objetos:
         p.objetos.remove(o)
+    if o.canal is not None:
+        o.canal.parar()                                          # lo que ya no está en el suelo deja de sonar
+        o.canal = None
     o.recogido = True
     p.son("recoger", cat="interfaz", vol=0.5)
     if es_mascota(actor):

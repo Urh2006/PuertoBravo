@@ -1,3 +1,4 @@
+import gc
 import os
 import shutil
 import sys
@@ -31,6 +32,26 @@ if DATA_PROPIA:
 
 from juego import menus_juego, menus_partidas, packs, sintesis
 from juego.i18n import tr
+
+
+def _nucleos_rapidos():
+    """En un procesador con núcleos rápidos y lentos, Windows deja lo que se lanza en segundo plano en los lentos: la batería se
+    amontonaba en ellos con los rápidos libres, y los hilos que leen la música no llegaban a avanzar. Se pide la velocidad
+    normal para este proceso. En otro sistema no hace nada."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    class Freno(ctypes.Structure):
+        _fields_ = [("version", ctypes.c_ulong), ("control", ctypes.c_ulong), ("estado", ctypes.c_ulong)]
+    k = ctypes.WinDLL("kernel32")
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+    freno = Freno(1, 1, 0)                                       # sin el freno de velocidad de ejecución (ProcessPowerThrottling, 4)
+    k.SetProcessInformation(k.GetCurrentProcess(), 4, ctypes.byref(freno), ctypes.sizeof(freno))
+
+
+_nucleos_rapidos()
 
 
 def _recordar_sonidos():
@@ -151,11 +172,22 @@ def _datos_cargados():
 from ayudas import azar_fijo, datos_de_serie, mas_juegos, partida_tranquila  # noqa: E402,F401
 
 
+def cerrar_juego(a):
+    """Cierra el juego de una prueba. La pieza de música de fondo que se esté leyendo no se espera aquí, que son segundos en
+    cada prueba: su hilo acaba solo, y lo que quede se espera al terminar el proceso (pytest_unconfigure)."""
+    a.radio.cancelar()
+    a.ambiente.cancelado = True
+    a.mez.cerrar()
+    a.mez.sonidos.clear()                                        # esos hilos aún tienen a mano el mezclador: que no retengan sus 350 megas
+    a.mez._var.clear()
+
+
 @pytest.fixture
 def app():
     menus_partidas.CARPETA = CARPETA_PARTIDAS                   # la carpeta de partidas vive en menus_partidas (issue 102)
     shutil.rmtree(rutas.data(CARPETA_PARTIDAS), ignore_errors=True)
     from juego.app import App
+    gc.collect()               # el juego de la prueba anterior, con sus sonidos: 350 megas que si no se acumulaban prueba tras prueba
     a = App(pruebas=True)
 
     def sin_red(url):                    # en las pruebas no se descarga nada: la ronda en inglés entraba en «instalar el modelo local» y bajaba gigas
@@ -164,9 +196,7 @@ def app():
     a.cfg["confirmar_robo"] = "no"       # la F roba sin preguntar, como antes de la 1.8.5: la pregunta la prueba test_185_novatos
     a.cfg["contrato_boda"] = "no"        # las bodas de las pruebas, sin el contrato prematrimonial al azar (1.8.6): lo prueba test_187_contrato_boda
     yield a
-    a.radio.cancelar()         # los hilos que cargan la música deben parar antes de cerrar: si no, el intérprete puede caerse al salir
-    a.ambiente.cancelar()
-    a.mez.cerrar()
+    cerrar_juego(a)
     shutil.rmtree(rutas.data(CARPETA_PARTIDAS), ignore_errors=True)
 
 
@@ -254,8 +284,10 @@ def pytest_unconfigure(config):
     Si se cierra con uno dentro de una biblioteca nativa, el proceso acaba con un error de acceso a memoria
     (código 3221225477) aunque todas las pruebas hayan pasado: le pasaba a test_187_radio_recuerda en la CI."""
     for hilo in threading.enumerate():
+        if hilo.name.startswith("asyncio_"):           # los del servidor esperan trabajo sin fin: esperarles era un minuto por cada uno
+            continue
         if hilo is not threading.main_thread() and hilo.is_alive():
-            hilo.join(timeout=10)
+            hilo.join(timeout=60)                      # con el equipo cargado, una pieza puede tardar más de diez segundos
 
 
 @pytest.fixture(autouse=True, scope="session")

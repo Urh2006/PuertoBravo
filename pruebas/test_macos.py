@@ -189,3 +189,33 @@ def test_edicion_mac(monkeypatch, cpu):
     paquete["name"] = "PuertoBravo.exe"
     with pytest.raises(mac.A.ErrorRed):
         mac.comprobar(abrir, "1.0")
+
+
+def test_avisos_por_turnos_con_voiceover(monkeypatch):
+    anuncios, linea = [], []
+    monkeypatch.setattr(voz_macos.SalidaMac, "lector", lambda self: True)
+    monkeypatch.setattr(voz_macos, "anunciar", lambda t, i: anuncios.append(t))
+    monkeypatch.setattr(voz_macos, "publicar", linea.append)
+    v = voz.Voz()
+    v.cfg = {"voz_prioridad": "si", "distancias": "metros", "voz_canal_gps": "windows"}
+    v.turnos.estado = lambda: "prisa"
+    v.turnos.reloj = lambda: 10.0
+    v.decir("Gira", canal="gps", guardar=False)
+    v.decir("Puerto", guardar=False)
+    assert v.texto_actual == "Gira" and linea == anuncios == ["Gira"]
+    v.turnos.reloj = lambda: 20.0
+    v.paso()
+    assert v.texto_actual == "Puerto" and linea == anuncios == ["Gira", "Puerto"]
+    assert not v.canales
+
+
+def test_seleccionar_informe_en_finder(monkeypatch, tmp_path):
+    from juego import informe_fallo
+    llamadas = []
+    def ejecutar(args):
+        llamadas.append(args)
+        return types.SimpleNamespace(returncode=0)
+    monkeypatch.setattr(informe_fallo.subprocess, "run", ejecutar)
+    ruta = tmp_path / "informe de fallo.zip"
+    assert informe_fallo.mostrar_en_carpeta(ruta)
+    assert llamadas == [["/usr/bin/open", "-R", str(ruta)]]

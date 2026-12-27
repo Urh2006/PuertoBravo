@@ -82,7 +82,7 @@ jobs:
         run: |
           python -m ruff check --no-cache --select E9,F63,F7,F82 .
           export PYTHONPATH="$APP/Contents/Resources/python/lib/python3.14/site-packages"
-          python -m pytest -q --tb=short pruebas/test_{macos,arquitectura,importaciones,orden_de_partida,formato,170,resto2,185_ayuda_teclas}.py
+          python -m pytest -q --tb=short pruebas/test_{macos,arquitectura,importaciones,orden_de_partida,formato,versiones_en_un_sitio,170,resto2,185_ayuda_teclas}.py
           unset PYTHONPATH
           python herramientas/verificar_macos.py "$APP"
       - name: Comprimir y comprobar el ZIP

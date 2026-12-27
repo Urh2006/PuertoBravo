@@ -44,6 +44,7 @@ TECLAS = {
         ("F", tr("subir a un vehículo o bajarte. También a un tranvía parado en su parada o al tren parado en la estación, para llevártelo")),
         (tr("Mayúsculas F"), tr("en un servidor, sacar a otro jugador de su vehículo y quedártelo: tiene que ir despacio y estar a tu lado")),
         ("Q", tr("fija al enemigo más cercano; púlsala otra vez para pasar al siguiente. Mayúsculas Q fija a cualquiera")),
+        (tr("Alt Q"), tr("cambia a quién fija la Q: a todos los enemigos, solo a las bandas, solo a la policía o solo a los peatones. Mayúsculas Q sigue fijando a cualquiera")),
         (tr("Inicio"), tr("cómo va el enemigo fijado: entero, tocado, malherido, a punto de caer o huyendo, y a cuántos metros está")),
         (tr("Números del 1 al 9"), tr("eligen arma. La coma pasa a la siguiente y Mayúsculas coma a la anterior")),
         ("0", tr("guarda el arma que llevas en la mano y te quedas con los puños, sin perderla: así nadie te pregunta por ella al hablar. Otra pulsación la vuelve a sacar")),
@@ -95,7 +96,7 @@ TECLAS = {
                            "Abierto, izquierda y derecha giran, flecha arriba avanza más y flecha abajo frena: frenar al llegar al suelo es tomar tierra con suavidad. La W dice la altura y dónde está la diana, que marca el GPS")),
         ("U", tr("caminar solo: con un destino marcado en el GPS, el personaje sigue la ruta él solo hasta llegar. Mantén Mayúsculas para que corra. Cualquier flecha, o la U otra vez, lo detiene")),
         (tr("Mayúsculas I"), tr("junto a un coche aparcado, mirar por la ventanilla: el modelo, el color, cómo está, si tiene alarma, si la puerta tiene el seguro puesto y si se ve algo de valor dentro. "
-                             "Lo que se ve te lo llevas si robas el coche; pulsándola otra vez enseguida, rompes la ventanilla y coges solo eso")),
+                             "Lo que se ve te lo llevas si robas el coche; pulsándola otra vez enseguida, rompes la ventanilla y coges solo eso. Si no hay nada que coger, la segunda vez oyes cómo es por fuera; y junto a una moto, una bicicleta, un barco o una aeronave, a la primera")),
     ],
     "coche": [
         (tr("Flecha arriba"), tr("acelerar")),
@@ -107,7 +108,7 @@ TECLAS = {
         (tr("Frenada automática"), tr("en conducción asistida el coche frena solo si hay un vehículo delante en tu carril. Se desactiva en Opciones")),
         ("U", tr("media vuelta, con el coche casi parado. Con el piloto del GPS, la da él solo cuando el destino queda a tu espalda")),
         ("Y", tr("piloto del GPS: el coche va solo hasta el destino marcado; acelera, frena, gira, espera en los semáforos y se detiene al llegar")),
-        (tr("Mayúsculas Y"), tr("cómo conduce el piloto del GPS: normal; con prisa, que corre más y para en rojo; con mucha prisa, a toda velocidad y sin parar en los semáforos, para huir de la policía; o temerario, que además no frena por el que va delante")),
+        (tr("Mayúsculas Y"), tr("cómo conduce el piloto del GPS: normal; con prisa, que corre más y para en rojo; con mucha prisa, a toda velocidad y sin parar en los semáforos, para huir de la policía; o temerario, que además no frena por el que va delante. De pasajero, le pides a quien te lleva que vaya sin prisa, deprisa o a toda prisa: tu modo del piloto no cuenta cuando conduce otra persona")),
         ("E", tr("en conducción libre, endereza el coche hacia el punto cardinal más cercano")),
         ("W", tr("velocidad actual; volando, también la altura")),
         (tr("Fin"), tr("en conducción asistida, deja el coche a la velocidad que llevas, sin mantener la flecha arriba; otra pulsación la suelta, y frenar también. "
@@ -136,6 +137,7 @@ TECLAS = {
               "En una grúa, engancha el coche que tengas al lado, a unos metros a la redonda, y otra pulsación lo suelta; si hay varios, eliges cuál: "
               "en un taller te pagan el servicio y en un desguace te lo compran. "
               "En una ambulancia, despliega la camilla para subir o bajar al herido, sin parar del todo, y otra pulsación la recoge. "
+              "Con materiales de construcción cargados, parado junto a tu obra, los descarga. "
               "Si estás demasiado lejos, se dice dónde está lo que buscas. El margen se cambia en Opciones, Movimiento y conducción")),
         (tr("Helicóptero"), tr("y avioneta: vuelan por encima de edificios y tráfico y se pilotan a mano, como un barco. Con el vuelo real, flecha arriba despega, la D sube, la A baja y una nota dice la altura; "
                         "para aterrizar, frena y pulsa F. Al llegar al borde de la localidad, o con Intro en un helipuerto o un aeropuerto, eliges destino y haces la travesía: allí, las flechas llevan el rumbo y la altitud, "
@@ -203,8 +205,13 @@ TECLAS_CARRETERA = [
     ("N", tr("con el piloto automático puesto, acelera el viaje")),
     ("P", tr("pide parar en la próxima parada del camino")),
     ("B", tr("pone y quita el freno motor, para las bajadas largas con carga")),
+    ("F", tr("te aparta al arcén para bajarte a explorar a pie, por el carril derecho y despacio; con el piloto, se lo pide")),
+    (tr("Mayúsculas P"), tr("sube y baja las ventanillas")),
     ("H", tr("la bocina")),
-    (tr("Intro"), tr("cómo va el viaje: tramo, velocidad, límite, carril y lo que queda")),
+    ("T", tr("la hora, el día y el cielo que hace")),
+    ("V", tr("cómo estás: la salud, el dinero y lo que llevas; con Mayúsculas, el hambre, la sed y el sueño")),
+    ("R", tr("la emisora siguiente; con Mayúsculas, apaga la radio. Alt R vuelve a la anterior, y Alt con el punto o la coma cambia la canción de Mi música")),
+    (tr("Intro"), tr("cómo va el viaje: tramo, velocidad, límite, carril, lo que hay delante y lo que queda")),
     ("F1", tr("cómo se conduce la carretera")),
     (tr("Escape"), tr("el menú del viaje: seguir, dar la vuelta o lo que llevas")),
 ]

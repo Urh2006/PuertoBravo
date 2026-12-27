@@ -44,6 +44,7 @@ AJ = Ajustes("familia", {
     "retirada_dias": 4, "pregunta_fama": 15, "pregunta_edad": 8, "verdad_carino": -5, "mentira_carino": 2, "evasiva_carino": -2,
     "mentira_pillada_prob": 10, "mentira_pillada_carino": 20,
     "imprevisto_sin_prob": 15, "imprevisto_con_prob": 1, "imprevisto_poco": 0.5, "imprevisto_mucho": 2.0,
+    "gestar_edad_max": 50,               # con Envejecer, desde esta edad ya no se puede gestar (embarazo ni tratamiento); cero, sin límite
 }, {
     "nombres_nino": ["Pablo", "Mateo", "Lucas", "Hugo", "Daniel", "Martín", "Leo", "Álvaro", "Marcos", "Bruno"],
     "nombres_nina": ["Lucía", "Martina", "Sofía", "Paula", "Julia", "Valeria", "Alba", "Carmen", "Noa", "Vega"],
@@ -61,13 +62,13 @@ AJ = Ajustes("familia", {
     "frases_rompe_aguas_tu": [tr("¡Has roto aguas! Ve al hospital cuanto antes; tienes unas {horas} horas. {n} va para allá.")],
     "frases_parto_sin_ti": [tr("No llegaste a tiempo: {n} ha dado a luz sin ti. Te espera para que conozcas al bebé y le pongáis nombre.")],
     "frases_parto_ambulancia": [tr("No llegas al hospital: una ambulancia te recoge y {n} va contigo. El parto es en el hospital.")],
-    "frases_descuido_pareja": [tr("{pareja} te dice que {n} te echa de menos: últimamente no le haces caso y lo nota."), tr("{pareja} está cansad{pa} de ocuparse de todo: {n} necesita también de ti.")],
-    "frases_descuido_hijo": [tr("{n} está triste y apagad{o}: hace días que nadie le hace caso.")],
+    "frases_descuido_pareja": [tr("{pareja} te dice que {n} te echa de menos: últimamente no le haces caso y lo nota. En casa, desde su menú, pasad un rato juntos."), tr("{pareja} está cansad{pa} de ocuparse de todo: {n} necesita también de ti.")],
+    "frases_descuido_hijo": [tr("{n} está triste y apagad{o}: hace días que nadie le hace caso. En casa, desde su menú, pasad un rato juntos.")],
     "frases_colegio_falta_pareja": [tr("{pareja} ha llevado a {n} al colegio: hoy te tocaba a ti.")],
     "frases_colegio_falta": [tr("{n} no ha ido hoy al colegio: nadie le llevó.")],
     "frases_recoger_falta_pareja": [tr("{pareja} ha ido a recoger a {n} al colegio: te estuvo esperando en la puerta.")],
     "frases_recoger_falta": [tr("Del colegio llaman: nadie ha ido a recoger a {n}. Una maestra se queda con {el} hasta que llega un vecino.")],
-    "frases_recordar_colegio": [tr("Son las {hora}: hora de llevar a {n} al colegio.")],
+    "frases_recordar_colegio": [tr("Son las {hora}: hora de llevar a {n} al colegio. Se hace desde casa, en el menú de {n}.")],
     "frases_recordar_recoger": [tr("A las {hora} sale {n} del colegio: alguien tiene que ir a recogerl{lo}.")],
     "frases_cumple": [tr("¡Hoy es el cumpleaños de {n}: cumple {anios}! Celébralo con {el} antes de que acabe el día.")],
     "frases_cumple_olvido": [tr("Se te pasó el cumpleaños de {n}. No dice nada, pero lo nota.")],
@@ -93,6 +94,7 @@ AJ = Ajustes("familia", {
     "frases_adopcion_a_casa_bebe": [tr("Salís los tres; {n} se ha dormido en brazos. A casa.")],
     "frases_adopcion_a_casa_solo": [tr("Salís de la mano. A casa, {n}.")],
     "frases_adopcion_a_casa_solo_bebe": [tr("Sales con {n} dormid{o} en brazos. A casa.")],
+    "frases_edad_gestar": [tr("La doctora os lo explica con delicadeza: a esta edad ya no es posible un embarazo. Si queréis un hijo, queda la adopción.")],
 }, cero=(
     # Los que se pueden poner a cero desde el editor: apagan esa parte (gratis, sin castigo, nunca...).
     "afinidad_hablar", "citas_hablar", "dudas_afinidad", "no_quiere_prob", "dudas_prob", "propuesta_prob", "concebir_prob", "concebir_noche_prob",
@@ -101,7 +103,7 @@ AJ = Ajustes("familia", {
     "pareja_ayuda_pct", "carino_dia", "afinidad_descuido", "carino_descuido", "colegio_desde", "salida_desde",
     "colegio_falta_cuidado", "colegio_falta_carino", "medico_cuidado", "cumple_olvido", "pension_hijo", "visita_minutos",
     "visita_carino", "peligro_estrellas_pts", "peligro_detencion", "peligro_baja_dia", "pregunta_fama", "pregunta_edad",
-    "mentira_pillada_prob", "mentira_pillada_carino", "imprevisto_sin_prob", "imprevisto_con_prob"),
+    "mentira_pillada_prob", "mentira_pillada_carino", "imprevisto_sin_prob", "imprevisto_con_prob", "gestar_edad_max"),
     negativos=("verdad_carino", "mentira_carino", "evasiva_carino"))       # el cariño al contestar: puede restar
 
 # Las etapas, de serie: cuántos días del juego dura cada una, qué edades cubre, lo que cuesta a la semana y cuánto baja
@@ -285,8 +287,22 @@ class Familia:
         x = rng.random() * 100
         return "no" if x < AJ("no_quiere_prob") else "dudas" if x < AJ("no_quiere_prob") + AJ("dudas_prob") else "si"
 
+    def fam_puede_gestar(self, quien, pers):
+        """¿Puede gestar quien lo haría («tu» o «pareja»)? Con Envejecer, hasta la edad de gestar_edad_max: pasada, como en
+        la vida, ni embarazo ni tratamiento, y queda la adopción."""
+        tope = AJ.entero("gestar_edad_max")
+        if not tope or self.cfg["envejecer"] == "no":
+            return True
+        edad = self.vs_edad() if quien == "tu" else self.vs_edad_de(pers)
+        return edad < tope
+
     def fam_vias(self, pers):
-        """Las formas de tener un hijo con esta pareja: [(vía, quién lo gesta)]. La adopción, siempre."""
+        """Las formas de tener un hijo con esta pareja: [(vía, quién lo gesta)]. La adopción, siempre; el embarazo y el
+        tratamiento, si quien lo gestaría está en edad (fam_puede_gestar)."""
+        vias = [v for v in self._fam_vias(pers) if v[0] == "adopcion" or self.fam_puede_gestar(v[1], pers)]
+        return vias
+
+    def _fam_vias(self, pers):
         yo, el = self.j.genero, pers.get("genero")
         vias = []
         if yo == "h" and el == "m":
@@ -465,7 +481,7 @@ class Familia:
         sexo = sexo or (e or {}).get("sexo") or random.choice("hm")
         h = {"id": max([int(_n(x.get("id"), 0)) for x in f["hijos"]] + [0]) + 1, "nombre": str(nombre or "").strip()[:30], "genero": sexo,
              "nacio": self.dia if nacio is None else int(nacio), "pareja": pid or "", "via": via, "cuidado": AJ("cuidado_inicial"),
-             "carino": AJ("carino_inicial"), "hoy": {}, "medico": self.dia, "custodia": "comun", "etapa": ""}
+             "carino": min(100, AJ("carino_inicial") + self.sis.vida_en_casa.al_nacer(e)), "hoy": {}, "medico": self.dia, "custodia": "comun", "etapa": ""}
         if edad is not None:
             h["edad"], h["edad_dia"] = max(0.0, float(edad)), self.dia
         h["cumple"] = self.fam_anios(h)
@@ -566,6 +582,17 @@ class Familia:
                 return e["edad_desde"] + min(e["edad_hasta"] - e["edad_desde"], int(d / dur * (e["edad_hasta"] - e["edad_desde"] + 1)))
             d -= dur
         return ETAPAS[-1]["edad_desde"]
+
+    def fam_anios_exactos(self, h, dias=None):
+        """Los años de un hijo con decimales: los de su etapa repartidos por igual entre sus días, hasta la mayoría de edad.
+        Con `dias` (de ritmo normal), los que tendría con lo crecido en esos días."""
+        d = self.fam_edad_dias(h) if dias is None else max(0.0, float(dias))
+        for e in ETAPAS[:-1]:
+            dur = self._fam_duracion(e)
+            if d < dur:
+                return e["edad_desde"] + d / dur * (e["edad_hasta"] - e["edad_desde"] + 1)
+            d -= dur
+        return float(ETAPAS[-1]["edad_desde"])
 
     def fam_dias_para(self, anios):
         """Los días de ritmo normal que lleva vivos quien tiene esa edad."""
@@ -1011,7 +1038,7 @@ class Familia:
             sale = intento is not None and random.random() * 100 < AJ("concebir_noche_prob")
         else:
             sale = random.random() * 100 < AJ("concebir_prob")
-        if plan.get("via") == "natural" and j.convive == plan.get("pareja") and sale:
+        if plan.get("via") == "natural" and j.convive == plan.get("pareja") and sale and self.fam_puede_gestar(plan.get("quien") or "pareja", self.persona_social(plan.get("pareja")) or {}):
             self.son("notificacion", cat="interfaz")
             self.decir(self.fam_concebir(plan.get("quien") or "pareja"))
             return

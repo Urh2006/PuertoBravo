@@ -122,7 +122,8 @@ def test_la_liga_se_juega_sola_y_siempre_igual(robot):
 def test_final_de_temporada_con_ascenso_y_nueva_temporada(robot):
     p = _partida(robot)
     st = p.est()
-    st["fuerza"] = 99.0                                       # el equipo de su vida: lo gana todo
+    st["fuerza"] = 99.0                                       # el equipo de su vida: gana casi todo
+    p.j.semilla = 1                                           # los resultados salen de la semilla de la partida
     n = p.est_jornadas()
     p.dia = p.est_dia(n - 1) + 1
     tabla = p.est_clasificacion()

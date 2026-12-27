@@ -335,9 +335,9 @@ class Extras2:
     def dar_objeto_de_suceso(self, o):
         ficha = next((x for x in self.datos.get("objetos") or [] if isinstance(x, dict) and x.get("id") == o.item), {})
         if o.item == "chaleco":
-            self.j.blindaje = 100.0
-        else:
-            self.j.objetos[o.item] = self.j.objetos.get(o.item, 0) + o.cantidad
+            self.decir(self.sis.proteccion.dar_chaleco())        # se lleva puesto (proteccion_piezas.py)
+            return
+        self.j.objetos[o.item] = self.j.objetos.get(o.item, 0) + o.cantidad
         self.decir(tr("Te lo quedas: {nombre}. Tienes {n}.").format(nombre=ficha.get("nombre") or o.nombre, n=self.j.objetos.get(o.item, 1)))
 
     def sucesos_posibles(self):
@@ -375,14 +375,14 @@ class Extras2:
                 return
             malos = [p for p in ev.get("personas", []) if p.tipo == "enemigo"]
             if ev.get("clase", ev["tipo"]) in ("atraco", "banda") and malos and all(p.muerto or noqueo.fuera_de_combate(p) for p in malos):
-                self._fin_evento(s.get("gracias") or tr("Los vecinos, agradecidos, hacen una colecta para ti."), ev["premio"])
+                self._fin_evento(self.sis.asaltos.al_ganar(s) or s.get("gracias") or tr("Los vecinos, agradecidos, hacen una colecta para ti."), ev["premio"])
             elif ev.get("clase", ev["tipo"]) in ("objeto", "maletin") and ev["objeto"] not in self.objetos:
                 self.j.stats["eventos"] = self.j.stats.get("eventos", 0) + 1
                 if ev["objeto"].tipo == SUCESO_OBJETO:            # lo que se encuentra va a lo que llevas encima
                     self.dar_objeto_de_suceso(ev["objeto"])
                 self._fin_evento()
             elif ev["t"] <= 0:
-                self._fin_evento(s.get("pierdes") or tr("Ya no hay nada que hacer: el suceso ha terminado."))
+                self._fin_evento(self.sis.asaltos.texto(s, s.get("pierdes") or tr("Ya no hay nada que hacer: el suceso ha terminado.")))
             return
         if self.mision or self.trabajo or self.guerra or j.estrellas or self.transicion or not self.cfg["sucesos"]:
             return
@@ -403,7 +403,7 @@ class Extras2:
             if self.sis.sucesos_entorno.saltar(s) or not self.sis.sucesos_entorno.empezar(s):
                 self.t_evento = 30
             return
-        pos = self._punto_cercano(45, 80)
+        pos = self.sis.asaltos.sitio(s) if s.get("en_lugar") else self._punto_cercano(45, 80)      # a la puerta de una casa o de un comercio (asaltos.py)
         if pos is None:
             self.t_evento = 20
             return
@@ -417,7 +417,7 @@ class Extras2:
             self.parar_paseo(tr("Dejas de caminar solo: pasa algo cerca."))      # no sigues de largo (foro 1023); con su opción (foro 1054)
         self.sis.sucesos_volante.al_suceso(tipo)                 # y en un vehículo, el piloto se para o frenas, con su opción (sucesos_volante.py)
         lo, hi = _rango(s.get("premio"), 150, 400)
-        aviso = str(s.get("aviso") or s.get("nombre") or "")
+        aviso = self.sis.asaltos.texto(s, str(s.get("aviso") or s.get("nombre") or ""))
         if tipo == "objeto":
             o = self.objeto_de_suceso(s, x, y)                   # el objeto de verdad («objeto_id»), o dinero (issue 176)
             o.valor = random.randint(lo, hi)
@@ -484,6 +484,7 @@ class Extras2:
     def empezar_atraco_banco(self, l, golpe=None):
         caja = self.caja_de_local(l) or {"dinero": random.randint(7000, 13000), "guardias": 5, "busqueda": 4}
         self.atracadas["banco:" + l.id] = self.dia
+        self.sis.alarma_golpes.empezar(l)                        # cuánto costará despistar a la policía con este botín (alarma_golpes.py)
         if not golpe:
             self.cm_suceso("atraco_banco", lugar=l)              # pruebas, rumores, grupos y vigilancia (crimen_memoria.py)
         n = max(1, int(caja["guardias"]) or 5)
@@ -515,7 +516,7 @@ class Extras2:
         rng = random.Random(f"caja:{self.j.semilla}:{self.dia}:{getattr(l, 'id', l)}")
         c = dict(c, dinero=rng.randint(c["minimo"], c["maximo"]))
         c["enemigos"] = [{"n": c["guardias"], "clase": c["guardia"]}] if c["guardias"] and c["guardia"] else []
-        return c
+        return self.sis.alarma_golpes.caja(c, getattr(l, "tipo", l))      # con la opción, más botín y más búsqueda (alarma_golpes.py)
 
     def empezar_encargo_coche(self, l):
         from . import desguace

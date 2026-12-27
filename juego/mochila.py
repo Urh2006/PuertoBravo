@@ -235,7 +235,8 @@ class Mochila:
             partes.append(f"{len(a['armas'])} {'arma' if len(a['armas']) == 1 else 'armas'}")
         if int(a.get("dinero", 0)):
             partes.append(tr('{int} euros').format(int=(int(a['dinero']))))
-        return ", ".join(partes)
+        prendas = self.sis.proteccion.armario_txt(casa)          # las de protección (proteccion_piezas.py)
+        return ", ".join(partes + ([prendas] if prendas else []))
 
 
 # ====================================================================== menús
@@ -411,6 +412,7 @@ def menu_armario(p, l):
             if ident in p.armas_d:
                 lista.append(Opcion(tr('Sacar {nombre}').format(nombre=(p.armas_d[ident]['nombre'])), sacar_arma(ident),
                                     ayuda=tr("Vuelve a tus armas con su munición. Si ya llevas una igual, te quedas con sus balas.")))
+        lista += p.sis.proteccion.opciones_armario(l.id, lambda: m.refrescar(False))      # tus chalecos y tus cascos (proteccion_piezas.py)
         lista += p.sis.arsenal.opciones_armario(l.id, Opcion, lambda: m.refrescar(False))      # entre el armario y el armero de tu banda (arsenal_banda.py, 1.8.5)
         lista += p.sis.desgaste.opciones_limpiar(Opcion, False, lambda: m.refrescar(False))     # limpiar tus armas, gratis (desgaste.py)
         lista.append(Opcion(tr("Volver"), lambda: app.cerrar(m)))
@@ -428,6 +430,7 @@ def opciones_empenos(p, l, refrescar):
         def f():
             x = j.mochila.pop(k)
             n = p.moc_precio(x, l)
+            p.sis.criptas.vendida(x)                              # lo sacado de las tumbas: el perista puede hablar (criptas.py)
             if x.get("robado"):
                 p.hon_negro(n)                                    # lo robado es dinero que no puedes justificar
                 from .social_red import venta_mercado
@@ -445,7 +448,9 @@ def opciones_empenos(p, l, refrescar):
             total += n
             negro += n if x.get("robado") else 0
         robados = len([x for x in j.mochila if x.get("robado")])
-        j.mochila = []
+        vendidas, j.mochila = j.mochila, []
+        for x in vendidas:
+            p.sis.criptas.vendida(x)
         if negro:
             p.hon_negro(negro)
             from .social_red import venta_mercado

@@ -237,12 +237,14 @@ def test_la_academia_clases_pruebas_y_jura(robot, datos_de_serie, monkeypatch):
     assert _texto(_op(_comisaria(p), "Ingresar en la policía")).startswith("Ingresar en la policía: curso")
 
 
-def test_la_prueba_suspendida_se_repite_otro_dia(robot, datos_de_serie):
+def test_la_prueba_suspendida_se_repite_otro_dia(robot, datos_de_serie, monkeypatch):
     p = _agente(robot)
     p.reloj = (p.reloj // 1440) * 1440 + 9 * 60
     AC.AJ.n.update(dias_normal=1, fisica_base=0, fisica_prep=0, fisica_nivel=0)
     assert p.sis.academia_policia.matricularse() and p.sis.academia_policia.ir_a_clase()
+    monkeypatch.setattr(AC.random, "random", lambda: 0.99)          # siempre queda un cinco por ciento de aprobar
     assert p.sis.academia_policia.prueba_fisica() is False
+    monkeypatch.undo()
     st = p.j.policia_equipo.academia
     assert st["repetir"]["fisica"] == p.dia + 1 and "a partir del día" in _texto(_op(_comisaria(p), "Prueba física"))
     assert p.sis.academia_policia.prueba_fisica() is None           # hoy no

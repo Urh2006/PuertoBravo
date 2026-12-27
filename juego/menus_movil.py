@@ -5,7 +5,7 @@ from .i18n import tr
 import math
 from .combate import ayuda_arma, ficha_corta
 from .menus import Menu, Opcion
-from . import decisiones_pendientes, menus_clasificaciones, menus_gestion_locales, vida_honrada
+from . import antiguo_dueno, decisiones_pendientes, gato_casa, menus_campo, menus_clasificaciones, menus_gestion_locales, perfil_juego, vida_honrada
 
 
 GRUPOS_MOVIL = ("ahora", "moverse", "tu", "gente", "calle", "ciudad", "final")
@@ -20,7 +20,7 @@ def _prefijos_movil():
                   tr("Decisiones pendientes"), tr("Diario: lo que ha pasado y repetir misiones"), tr("Agenda: {r}"), tr("Abandonar la misión en curso")),
         "moverse": (tr("Lugares y GPS"), tr("Explorar el mapa con el cursor"), tr("Marcadores personales"), tr("Exploración: "), tr("Dónde está mi vehículo"),
                     tr("Mis vehículos"), tr("Servicios: vehículo, chófer, guardaespaldas, ambulancia y taxi"), tr("Pedir comida a domicilio")),
-        "tu": (tr("Inventario"), tr("Propiedades"), tr("Tu perro. "), tr("Habilidades y logros"), tr("Sustancias y mercancía")),
+        "tu": (tr("Inventario"), tr("El campo: granja, cultivos, ganado, caza y pesca"), tr("Propiedades"), tr("Tu perro. "), tr("Habilidades y logros"), tr("Sustancias y mercancía")),
         "gente": (tr("Vida social: relaciones"), tr("Vida sentimental: conocer a alguien, citas, compromiso y boda"), tr("Brava Cita, la aplicación de citas"),
                   tr("Tus conocidos: {len}"), tr("El Muelle, la red social: {n} seguidores")),
         "calle": (tr("Tu carrera: vida honrada y vida delictiva"), tr("Encargos y oficios"), tr("Vida, reputación y consecuencias"), tr("Territorios: guerras de barrio")),
@@ -54,10 +54,87 @@ def ordenar_movil(lista):
         for g, lista_g in pref.items():
             for n, x in enumerate(lista_g):
                 if len(x) >= 3 and t.startswith(x):
+                    o.tema_movil = g                 # su categoría, para el móvil por categorías (por_categorias)
                     return (GRUPOS_MOVIL.index(g), n, k)
         g = getattr(o, "grupo_movil", None) or "ciudad"
+        o.tema_movil = g
         return (GRUPOS_MOVIL.index(g), 99, k)
     return [o for _, o in sorted(enumerate(lista), key=clave)]
+
+
+MODOS_CATEGORIAS = ("lista", "categorias", "categorias_ahora")
+
+
+def _nombres_categorias():
+    """El nombre de cada categoría del móvil, con lo que tiene, para que se sepa qué hay dentro sin abrirla."""
+    return {"ahora": tr("Lo de ahora: objetivo, misiones, emergencias y agenda"),
+            "moverse": tr("Moverte: lugares, GPS, vehículos y servicios"),
+            "tu": tr("Tú: inventario, propiedades, el campo, tu cuerpo y tu casa"),
+            "gente": tr("Tu gente: vida social, pareja, familia y conocidos"),
+            "calle": tr("Trabajo y calle: tu carrera, encargos, consecuencias y territorios"),
+            "ciudad": tr("La ciudad: barrios, política, lotería y lo demás"),
+            "final": tr("Jugar con amigos, estadísticas y trucos")}
+
+
+def modo_categorias(p):
+    v = p.cfg["movil_categorias"]
+    return v if v in MODOS_CATEGORIAS else "lista"
+
+
+def por_categorias(p, construir, menu_de):
+    """El móvil o el portátil por categorías (opción «El móvil, por categorías», issue 254). `construir` da la lista de
+    siempre, con las aplicaciones ya en su tema (ordenar_movil); lo que no es una aplicación (las llamadas y avisos de
+    arriba, «Aplicaciones de tus aparatos» al final) se queda suelto donde estaba. Con «categorias_ahora», lo de ahora
+    (objetivo, misiones, el 112, la agenda) va suelto arriba. Cada categoría es un submenú; Escape vuelve a las categorías."""
+    modo = modo_categorias(p)
+    lista = construir()
+    if modo == "lista":
+        return lista
+    app = p.app
+    nombres = _nombres_categorias()
+
+    def partir(lista):
+        arriba, abajo, temas = [], [], {g: [] for g in GRUPOS_MOVIL}
+        for o in lista:
+            g = getattr(o, "tema_movil", None)
+            if g not in temas:
+                (abajo if any(temas.values()) else arriba).append(o)
+            elif modo == "categorias_ahora" and g == "ahora":
+                arriba.append(o)
+            else:
+                temas[g].append(o)
+        return arriba, abajo, temas
+
+    def abrir(g):
+        sub = None
+
+        def envolver(o):
+            hacer = o.accion
+            if not callable(hacer) or getattr(o, "_en_categoria", False):
+                return o
+            o._en_categoria = True
+
+            def f():
+                hacer()
+                if menu_de() not in app.pila and sub in app.pila:          # la opción ha cerrado el móvil (el 112, el GPS): la categoría también
+                    app.cerrar(sub)
+            o.accion = f
+            return o
+
+        def ops():
+            return [envolver(o) for o in partir(construir())[2][g]]
+        sub = Menu(app, lambda: nombres[g], ops)
+        app.abrir(sub)
+
+    arriba, abajo, temas = partir(lista)
+
+    def nombre(g):
+        n = len(temas[g])
+        return (tr("{categoria}. 1 aplicación") if n == 1 else tr("{categoria}. {n} aplicaciones")).format(categoria=nombres[g], n=n)
+    cats = [Opcion(nombre(g), lambda g=g: abrir(g),
+                   ayuda=tr("Una categoría del móvil: Intro la abre, con sus aplicaciones. Escape vuelve a las categorías. Cómo se ordena el móvil, en Opciones, El móvil y el portátil."))
+            for g in GRUPOS_MOVIL if temas[g]]
+    return arriba + cats + abajo
 
 
 def movil(p, aparato="movil", enchufe=None):
@@ -147,15 +224,17 @@ def movil(p, aparato="movil", enchufe=None):
                 continue
             if l.tipo == "negocio":
                 ops.append(Opcion(tr('{nombre_lugar}: negocio, {get} euros al día').format(nombre_lugar=(p.nombre_lugar(l)), get=(l.get('ingresos', 0))),
-                                  ayuda=tr("Lo que te da este negocio cada medianoche, según cómo lo cobres. Para gestionarlo, ve al negocio.")))
+                                  lambda l=l: antiguo_dueno.ir_con_gps(p, l),
+                                  ayuda=tr("Lo que te da este negocio cada medianoche, según cómo lo cobres. Para gestionarlo, ve al negocio: Intro lo marca en el GPS.")))
             else:
                 g = j.garajes.get(pid, [])
                 ops.append(Opcion(tr('{nombre_lugar}: casa, {len} de {get} vehículos en el garaje').format(nombre_lugar=(p.nombre_lugar(l)), len=(len(g)), get=(l.get('garaje', 0))),
-                                  ayuda=tr("Una casa tuya y cuántos vehículos tienes en su garaje. Allí puedes guardar la partida, descansar y meter o sacar vehículos.")))
-        ops += __import__("juego.antiguo_dueno", fromlist=["x"]).opciones_movil(p, tr("Un local que has tomado sin comprarlo. Para llevarlo, ve a él."))      # los locales que has tomado (issue 55) y su antiguo dueño (1.8.3)
+                                  lambda l=l: antiguo_dueno.ir_con_gps(p, l),
+                                  ayuda=tr("Una casa tuya y cuántos vehículos tienes en su garaje. Allí puedes guardar la partida, descansar y meter o sacar vehículos. Intro la marca en el GPS.")))
+        ops += antiguo_dueno.opciones_movil(p, tr("Un local que has tomado sin comprarlo. Para llevarlo, ve a él."))      # los locales que has tomado (issue 55) y su antiguo dueño (1.8.3)
         for b in j.barcos:
             e = p.lug(b.get("en"))
-            ops.append(Opcion(tr('Barco {get}, amarrado en {v}').format(get=(b.get('nombre', b['modelo'])), v=(p.nombre_lugar(e) if e else tr('puerto'))), ayuda=tr("Uno de tus barcos y el sitio donde está amarrado.")))
+            ops.append(Opcion(tr('Barco {get}, amarrado en {v}').format(get=(b.get('nombre', b['modelo'])), v=(p.nombre_lugar(e) if e else tr('puerto'))), lambda b=b: p.sis.aspecto_vehiculos.menu_barco(b), ayuda=tr("Uno de tus barcos y el sitio donde está amarrado. Intro dice cómo es por fuera, y ahí puedes escribir tu propia descripción.")))
         for t in p.imperio_resumen():                            # los negocios del crimen (imperio.py)
             ops.append(Opcion(t, ayuda=tr("Un negocio del crimen tuyo y cómo va. Para gestionarlo, ve allí.")))
         ops.append(Opcion(tr('Cuenta del banco: {banco} euros').format(banco=(j.banco)), ayuda=tr("El dinero que tienes en el banco, aparte del que llevas encima. Se ingresa y se saca en los bancos.")))
@@ -197,6 +276,7 @@ def movil(p, aparato="movil", enchufe=None):
                     t += ", " + municion_txt(a, j.armas[ident])
                 ops.append(Opcion(t + ", " + ficha_corta(a), ayuda=ayuda_arma(a)))
         ops += p.sis.heridas.opciones_inventario(Opcion, lambda: app.pila[-1].refrescar(False))      # la munición de cada arma (heridas.py, issue 143)
+        ops += p.sis.farmacia_clinica.opciones_inventario(Opcion, lambda: app.pila[-1].refrescar(False))      # el botiquín de casa (farmacia_clinica.py)
         ops.append(Opcion(tr('Botiquines: {get}').format(get=(j.objetos.get('botiquin', 0))), ayuda=desc_obj.get("botiquin")))
         ops.append(Opcion(tr('Ganzúas: {get}').format(get=(j.objetos.get('ganzua', 0))), ayuda=desc_obj.get("ganzua")))
         if j.perro:
@@ -210,8 +290,8 @@ def movil(p, aparato="movil", enchufe=None):
                 p.alimentar_perro()
             ops.append(Opcion(lambda: tr('Raciones de pienso para {perro}: {get}').format(perro=(j.perro), get=(j.objetos.get('pienso', 0))), dar_pienso,
                               ayuda=(desc_obj.get("pienso") or "") + " " + tr("Pulsa Intro para darle una ración, si está a tu lado.")))
-        ops.append(Opcion(tr('Blindaje: {int}').format(int=(int(j.blindaje))),
-                          ayuda=tr("Lo que aguanta tu chaleco o tu protección antes de que el daño te llegue a la salud. Se repone en la armería.")))
+        ops.append(p.sis.proteccion.opcion_inventario())         # el blindaje y, por piezas, cada prenda (proteccion_piezas.py)
+        ops += gato_casa.opciones_inventario(p)                  # la comida de tu gato (gato_casa.py)
         from . import mochila
         ops.append(Opcion(p.moc_txt() + tr(". Intro la abre"), lambda: mochila.menu_mochila(p),
                           ayuda=tr("Lo que llevas encima: objetos de valor encontrados o robados, y la mercancía. Se venden en las casas de empeños y se guardan en el armario de tus casas.")))
@@ -364,6 +444,8 @@ def movil(p, aparato="movil", enchufe=None):
                                ayuda=tr("Personas a las que puedes conocer, con las que quedar y, si la cosa va bien, ser pareja, prometeros, vivir juntos y casaros. Sin contenido para adultos."))]
                        if p.vida_sentimental() and not p.en_servidor else []) + [
                   Opcion(tr("Inventario"), inventario, ayuda=tr("Tus armas con su munición, los botiquines, las ganzúas, el blindaje y la mochila.")),
+                  *menus_campo.opcion_movil(p),      # el campo: granja, cultivos, ganado, caza y pesca, en una sola entrada
+                  *menus_campo.aplicaciones(p),      # la aplicación propia de cada subsistema que la tenga, en su categoría
                   Opcion(tr("Propiedades"), propiedades, ayuda=tr("Tus casas, tus negocios con lo que dan al día, tus barcos y lo que tienes en el banco.")),
                   Opcion(tr("Barrios"), barrios, ayuda=tr("Todos los barrios y localidades del juego, con cómo es cada uno y cuáles te faltan por visitar.")),
                   Opcion(tr("Acrobacias, medallas y buceo"), lambda: menu_acrobacias(p),
@@ -377,8 +459,12 @@ def movil(p, aparato="movil", enchufe=None):
                   Opcion(tr("Clasificaciones"), lambda: menus_clasificaciones.en_partida(p),
                          ayuda=tr("Sin conexión, la clasificación de las partidas de este ordenador, con la de ahora; en un servidor, la del servidor, con tu sitio en ella. "
                                   "Cada tabla con lo que mide y su desempate, y la ficha de cada uno con Intro."))]
-        return ordenar_movil(lista)
+        return perfil_juego.sin_lo_apagado(p, ordenar_movil(lista))
+
     def ops_y_llamada():
+        return por_categorias(p, todas, lambda: menu)
+
+    def todas():
         lista = _pt.filtrar(p, ops, aparato, lambda: menu)        # cada aplicación en su aparato, y «Aplicaciones de tus aparatos» (portatil.py, 1.8.4)
         if aparato != "movil":                                    # las llamadas y lo que llega por teléfono, solo en el móvil
             return lista

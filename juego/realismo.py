@@ -15,7 +15,7 @@ from . import contenido
 from .i18n import tr
 import random
 
-from . import palmares, vehiculo_ajustado, ventanillas
+from . import aspecto_vehiculos, furgon_blindado, palmares, vehiculo_ajustado, ventanillas, a_deber
 
 AJUSTES = {
     "sed_horas": 9, "higiene_horas": 30,
@@ -146,6 +146,10 @@ class Realismo:
             t += tr(" Tiene una rueda pinchada.")
         if getattr(v, "revision_debida", False):
             t += tr(" Le toca revisión.")
+        if getattr(v, "motor_roto", False):
+            t += tr(" El motor falla: en un taller lo arreglan, al repararlo o al pasar la revisión.")
+        elif getattr(v, "motor_aviso", False):
+            t += tr(" El motor hace un ruido raro: llévalo a un taller.")
         return t
 
     def averias_a_dict(self, v, d):
@@ -158,6 +162,9 @@ class Realismo:
                 d["pinchos"] = True
         if getattr(v, "revision_debida", False):
             d["revision"] = True
+        for k in ("motor_aviso", "motor_roto"):                  # el motor que avisa o falla sigue así hasta el taller (desgaste.py)
+            if getattr(v, k, False):
+                d[k] = True
         if getattr(v, "queroseno", None) is not None:            # el combustible de una aeronave (vuelo.py)
             d["queroseno"] = round(float(v.queroseno), 1)
         if getattr(v, "robado", False):                          # para el desguace (1.7.4)
@@ -167,8 +174,10 @@ class Realismo:
         if getattr(v, "fianza_taxi", 0):                         # el taxi alquilado con sus llaves: lo que te devuelven (taxi_alquilado.py)
             d["fianza_taxi"] = int(v.fianza_taxi)
             d["de_trabajo"] = True
+        aspecto_vehiculos.a_dict(v, d)                           # la descripción que le has escrito
         palmares.a_dict(v, d)                                    # las carreras que ha ganado (issue 158)
         vehiculo_ajustado.a_dict(v, d)                           # lo cambiado con el truco Ajustar tu vehículo
+        furgon_blindado.a_dict(v, d)                             # las sacas y la baliza de un furgón blindado
         ventanillas.a_dict(v, d)                                 # subidas o bajadas, como las dejaste
         return d
 
@@ -178,6 +187,7 @@ class Realismo:
         v.pinchada = bool(d.get("pinchada"))
         v.pinchos = bool(d.get("pinchos")) and v.pinchada
         v.revision_debida = bool(d.get("revision"))
+        v.motor_aviso, v.motor_roto = bool(d.get("motor_aviso")), bool(d.get("motor_roto"))
         if "queroseno" in d:
             try:
                 v.queroseno = max(0.0, min(100.0, float(d["queroseno"])))
@@ -191,7 +201,9 @@ class Realismo:
             v.fianza_taxi = 0
         if v.fianza_taxi:
             v.de_trabajo = True
+        aspecto_vehiculos.de_dict(v, d)
         palmares.de_dict(v, d)
+        furgon_blindado.de_dict(v, d)
         ventanillas.de_dict(v, d)
 
     # ------------------------------------------------------------------ normas de tráfico
@@ -207,8 +219,8 @@ class Realismo:
     def _exento(self, v):
         """Con sirena, en un vehículo de misión, con la policía ya detrás o en un tutorial, no hay multa que valga. Tampoco
         de servicio como agente (1.8.4, foro): tus compañeros no te multan ni te paran en pleno aviso; lo que hagas de servicio
-        lo juzga asuntos internos (agente.py)."""
-        return bool(self.sirena_propia) or self.j.estrellas > 0 or self.de_servicio() or self.res_cubierto() or (self.mision and self.mision["def"].get("tutorial")) \
+        lo juzga asuntos internos (agente.py). Y si conduce otro y tú vas de pasajero, la infracción es suya, no tuya (1.8.9, foro)."""
+        return self.chofer_conduce() or bool(self.sirena_propia) or self.j.estrellas > 0 or self.de_servicio() or self.res_cubierto() or (self.mision and self.mision["def"].get("tutorial")) \
             or self.mundo.tipo == "mar" or v.modelo.get("vuela") or v.modelo.get("barco")
 
     def multar(self, motivo, importe, puntos):
@@ -226,9 +238,7 @@ class Realismo:
         j.carne_puntos = max(0, j.carne_puntos - int(puntos))
         self.son("multa", cat="interfaz")
         t = tr('Multa por {motivo}: {importe} euros y {int} puntos del carné.').format(motivo=(motivo), importe=(importe), int=(int(puntos)))
-        if resto:
-            t += tr(' No te llega: quedan {resto} euros a deber, y eso no gusta entre los vecinos.').format(resto=(resto))
-            self.cambiar_ciudadania(-1.0)
+        t += a_deber.apuntar(self, resto)                          # lo que falta, como deuda que se cobra de verdad (a_deber.py)
         if j.carne_puntos <= 0 and antes > 0:
             t += tr(" Te has quedado sin puntos: te retiran el carné. Si un agente te ve conducir, irá a por ti. Se recupera con un curso en una academia.")
         else:
@@ -256,10 +266,12 @@ class Realismo:
             self.t_exceso = 0.0
             return
         sin_carne = self.j.carne_puntos <= 0 or self.sis.carnes.sin_carne(v)      # y el de moto, si lo pide la opción (carnes.py, 1.8.6)
+        if sin_carne and abs(v.vel) > 2:
+            self.sis.carnes.avisar(v)
         if (sin_carne and abs(v.vel) > 2 and self.t - getattr(self, "t_sin_carne", -99) > 60 and self._policia_mirando(60)
                 and not ventanillas.oculto(self)):                # con las lunas tintadas y las ventanillas subidas, no te ve la cara
             self.t_sin_carne = self.t
-            self.delito(2, tr("Un agente te reconoce: conduces sin carné."), siempre=True)
+            self.delito(2, self.sis.carnes.frase_delito(v), siempre=True)
             return
         limite = aj("limite_ciudad") * (1.0 + aj("margen_velocidad") / 100.0) / 3.6
         if abs(v.vel) <= limite:
@@ -292,7 +304,7 @@ class Realismo:
         j = self.j
         tope = int(aj("puntos_carne"))
         if j.carne_puntos >= tope:
-            self.decir(tr("Tienes todos los puntos del carné."), True)
+            self.decir(tr("Tienes todos los puntos del carné.") + ("" if self.sis.carnes.tiene("moto") else tr(" Son los del carné de coche. El de moto es aparte, y se saca aquí mismo.")), True)
             return False
         if not self.pagar(int(aj("precio_carne"))):
             return False

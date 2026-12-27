@@ -1170,7 +1170,7 @@
       "favor_euros": 0,
       "favor_horas": 2,
       "frases_saludo": [
-        "Un pescador te saluda desde su barca.",
+        "6-20|Un pescador te saluda desde su barca.",
         "Desde el muelle te gritan: «¡Buenas, jefe!»"
       ]
     },
@@ -1218,7 +1218,7 @@
       "favor_euros": 200,
       "favor_horas": 1,
       "frases_saludo": [
-        "Un grupo de estudiantes te saluda desde un banco.",
+        "8-22|Un grupo de estudiantes te saluda desde un banco.",
         "Alguien te reconoce y te enseña el pulgar arriba."
       ]
     },
@@ -1244,7 +1244,8 @@
       "favor_euros": 0,
       "favor_horas": 3,
       "frases_saludo": [
-        "Una señora a la salida de misa te da los buenos días.",
+        "9-13|Una señora a la salida de misa te da los buenos días.",
+        "19-21|Una señora a la salida de misa te da las buenas tardes.",
         "Te desean que Dios te bendiga al pasar."
       ]
     },
@@ -1269,8 +1270,9 @@
       "favor_euros": 250,
       "favor_horas": 0,
       "frases_saludo": [
-        "Un tendero te saluda desde la puerta de su tienda.",
-        "Te invitan a pasar: «Para usted, precio de amigo»."
+        "9-21|Un tendero te saluda desde la puerta de su tienda.",
+        "9-21|Te invitan a pasar: «Para usted, precio de amigo».",
+        "21-2|Un tendero que vuelve a casa después de cerrar te da las buenas noches."
       ]
     },
     {

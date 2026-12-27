@@ -117,7 +117,7 @@ CLASES_SERIE = [
      "herida_pct": 40, "sonido": "golpe", "modelos": ["taxi_electrico", "coche_electrico"], "motores": ["motor_coche", "motor_deportivo"]},
     {"id": "moto", "nombre": tr("una moto"), "masa": 220, "largo": 2.2, "ancho": 0.9, "vel_mortal": 0, "mortal_pct": 0, "dano_ms": 2.2, "fractura_vel": 6, "fractura_pct": 55,
      "herida_pct": 50, "sonido": "golpe", "modelos": ["moto", "cross", "scooter", "quad", "buggy", "moto_rayo", "chopper", "trail", "ciclomotor",
-     "moto_electrica"], "motores": ["motor_moto", "motor_chopper", "motor_electrico"]},
+     "moto_electrica", "patrulla_moto", "patrulla_quad"], "motores": ["motor_moto", "motor_chopper", "motor_electrico"]},
     {"id": "bici", "nombre": tr("una bicicleta"), "masa": 90, "largo": 1.8, "ancho": 0.7, "vel_mortal": 0, "mortal_pct": 0, "dano_ms": 1.6, "fractura_vel": 5, "fractura_pct": 30,
      "herida_pct": 45, "sonido": "golpe", "modelos": ["bici"], "motores": ["motor_bici"]},
 ]
@@ -662,7 +662,7 @@ class VehiculosCalle:
             v.sirena = self.son("sirena_bomberos", bucle=True, xy=(v.x, v.y), ref=12, maxd=260, vol=0.6)
             self.vehiculos.append(v)
             b.update(estado="viene", veh=v, limite=AJ("bomberos_limite"))
-            self.decir(frase("frases_bomberos_vienen"))
+            self.sis.avisos_voz.entorno(frase("frases_bomberos_vienen"), f["x"], f["y"], breve=tr("Vienen los bomberos."))
         elif b["estado"] == "apaga":
             b["t"] -= dt
             if b["t"] <= 0 or f not in self.vc_fuegos:
@@ -675,7 +675,7 @@ class VehiculosCalle:
                 v.lat_obj = 0.0
                 b.update(estado="se_va", limite=45.0)
                 if v.dist(*self.pos()) < 90:
-                    self.decir(frase("frases_bomberos_se_van"))
+                    self.sis.avisos_voz.entorno(frase("frases_bomberos_se_van"), v.x, v.y, breve=tr("Los bomberos se van."))
         elif b["estado"] == "se_va":
             b["limite"] -= dt
             if b["limite"] <= 0 or v.dist(*self.pos()) > 220:
@@ -710,7 +710,7 @@ class VehiculosCalle:
                     b["canal"] = self.son("manguera", bucle=True, xy=(f["x"], f["y"]), ref=8, maxd=120, vol=0.8)
                     self.son("puerta_coche", xy=(v.x, v.y), tono=0.75)
                     if d < 140:
-                        self.decir(frase("frases_bomberos_apagan", situar=self.situar(v.x, v.y, tr("Está"))))
+                        self.sis.avisos_voz.entorno(frase("frases_bomberos_apagan", situar=self.situar(v.x, v.y, tr("Está"))), v.x, v.y, breve=tr("Llegan los bomberos."))
                 return 0.0, self._decidir_destino
             if self._obstaculo(v, 11):
                 return 0.0, self._decidir_destino
@@ -1059,7 +1059,7 @@ class VehiculosCalle:
                 g.vel = tope
 
     def vc_tecla_x(self):
-        """La X al volante: la manguera en un camión de bomberos, el gancho en una grúa y la camilla en una ambulancia."""
+        """La X al volante: la manguera en un camión de bomberos, el gancho en una grúa, la camilla en una ambulancia y la carga en tu obra."""
         v = self.j.veh
         if es_manguera(v):
             self.vc_alternar_manguera()
@@ -1067,8 +1067,9 @@ class VehiculosCalle:
             self.vc_grua()
         elif v is not None and (v.modelo.get("trabajo") == "ambulancia" or v.modelo.get("id") == "ambulancia"):
             self.camilla_x()                                     # la camilla de la ambulancia (trabajos.py, 1.8.3)
-        else:
-            self.decir(tr("Al volante, la X abre la manguera de un camión de bomberos, engancha o suelta un coche con una grúa y, en una ambulancia, despliega y recoge la camilla."), True)
+        elif not self.sis.descarga_obra.con_la_x(v):             # los materiales, en tu obra (descarga_obra.py, 1.8.9)
+            self.decir(tr("Al volante, la X abre la manguera de un camión de bomberos, engancha o suelta un coche con una grúa, despliega y recoge la camilla de una ambulancia "
+                          "y, con materiales cargados, los descarga junto a tu obra."), True)
 
     # ================================================================ el coche atropella a un peatón
     @staticmethod

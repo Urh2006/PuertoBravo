@@ -740,6 +740,9 @@ class BandaPropia:
             j.dinero += devolucion
             self.hon_negro(devolucion)
             partes.append(tr('Del local, las cosas y lo que metiste en la banda recuperas {n} euros.').format(n=devolucion))
+        lo_vuestro = self.sis.banda_romance.al_disolver()        # quien está contigo no se pierde con la banda (banda_romance.py)
+        if lo_vuestro:
+            partes.append(lo_vuestro)
         # la banda deja de existir
         bp["historial"].append({"nombre": nombre, "desde": int(bp.get("desde") or 0), "hasta": self.dia, "maximo": int(bp.get("maximo") or j.banda)})
         del bp["historial"][:-10]

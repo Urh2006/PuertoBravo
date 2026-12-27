@@ -97,7 +97,7 @@ def con_lugar(p, l, ops):
 
     def todas():
         base = list(ops() if callable(ops) else ops)
-        mas = ([] if p.en_servidor else opciones_lugar(p, l)) + p.sis.bano.opciones_lugar(l) + p.sis.votar.opciones_lugar(l) + p.sis.esquiva.opciones_lugar(l) + p.sis.joyas.opciones_lugar(l) + p.sis.seguridad.opciones_lugar(l) + p.sis.negocios.opciones_lugar(l) + p.sis.desgaste.opciones_lugar(l) + p.sis.mascotas.opciones_lugar(l) + p.sis.sedes.opciones_lugar(l) + p.sis.marli.opciones_lugar(l) + vida_honrada.opciones_lugar(p, l)     # la vida honrada (vida_honrada.py); el baño, votar (issue 114) y la persona que no se deja conquistar
+        mas = ([] if p.en_servidor else opciones_lugar(p, l)) + p.sis.bano.opciones_lugar(l) + p.sis.mascaras.opciones_lugar(l) + p.sis.votar.opciones_lugar(l) + p.sis.joyas.opciones_lugar(l) + p.sis.seguridad.opciones_lugar(l) + p.sis.negocios.opciones_lugar(l) + p.sis.desgaste.opciones_lugar(l) + p.sis.mascotas.opciones_lugar(l) + p.sis.sedes.opciones_lugar(l) + p.sis.marli.opciones_lugar(l) + vida_honrada.opciones_lugar(p, l)     # la vida honrada (vida_honrada.py); el baño y votar (issue 114)
         if not mas:
             return base
         if base and str(base[-1].texto or "").startswith(SALIDAS):
@@ -109,7 +109,7 @@ def con_lugar(p, l, ops):
 # ====================================================================== el móvil
 def hay_algo(p):
     c = p.cfg
-    return not p.en_servidor and (reconocimiento.activo(p) or disfraces.activo(p) or duelos.activo(p) or grabaciones.activo(p) or sitios_abandonados.activo(p)
+    return not p.en_servidor and (reconocimiento.activo(p) or disfraces.activo(p) or p.sis.mascaras.activa() or duelos.activo(p) or grabaciones.activo(p) or sitios_abandonados.activo(p)
                                   or fraude_seguro.activo(p) or recados.activo(p) or carreras_ilegales.activo(p) or bool(c["asignaturas_sueltas"]))
 
 
@@ -126,8 +126,8 @@ def menu_movil(p):
             n = len(p.rcd()["ofertas"])
             lista.append(Opcion(lambda: tr("Recados de los vecinos: {n} pendientes").format(n=n) if n else tr("Recados de los vecinos"), lambda: recados.menu_movil(p),
                                 ayuda=tr("Encargos ligeros de los vecinos: buscar, llevar, cargar.")))
-        if disfraces.activo(p):
-            lista.append(Opcion(tr("Disfraces y uniformes"), lambda: disfraces.menu_movil(p), ayuda=tr("Ponerte y quitarte los uniformes que tienes.")))
+        if disfraces.activo(p) or p.sis.mascaras.activa():
+            lista.append(Opcion(tr("Disfraces y uniformes"), lambda: disfraces.menu_movil(p), ayuda=tr("Ponerte y quitarte los uniformes que tienes, y taparte la cara.")))
         if sitios_abandonados.activo(p):
             lista.append(Opcion(tr("Sitios abandonados"), lambda: sitios_abandonados.menu_movil(p), ayuda=tr("Cómo van los sitios que estás recuperando y qué les falta.")))
         lista += rituales.opciones_movil(p, Opcion)

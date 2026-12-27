@@ -4,6 +4,8 @@
   "nombre": "Monteferro",
   "trafico": 5,
   "peatones": 6,
+  "ambiente_general": "amb_montana",
+  "ambiente_general_volumen": 40,
   "avenidas": ["Avenida de la Mina", "Calle del Carbón", "Avenida del Hierro", "Gran Vía de Monteferro", "Calle de los Barrenos", "Avenida de la Sierra", "Ronda de la Ladera"],
   "calles": ["Carretera de Villaseca", "Calle de la Fundición", "Calle del Sindicato", "Calle de la Estación", "Calle del Penal", "Carretera de Fuentefría"],
   "barrios": [
@@ -41,7 +43,7 @@
     {"id": "mf_loteria", "nombre": "Lotería La Veta de Oro", "tipo": "loteria", "bloque": [1, 0], "lado": "N", "pos": 36, "desc": "Administración de lotería."},
     {"id": "mf_ropa", "nombre": "Confecciones La Sierra", "tipo": "ropa", "bloque": [2, 2], "lado": "S", "pos": 36, "desc": "Ropa de abrigo y monos de trabajo."},
     {"id": "mf_meson", "nombre": "Mesón del Minero", "tipo": "comida", "carta": "meson", "bloque": [3, 0], "lado": "N", "pos": 36, "desc": "Cocido de montaña en raciones para tres."},
-    {"id": "mf_churreria", "nombre": "Churrería La Madrugada", "tipo": "comida", "carta": "churreria", "bloque": [2, 4], "lado": "S", "pos": 36, "desc": "Churros y chocolate para el turno de noche."},
+    {"id": "mf_churreria", "ventanilla": true, "nombre": "Churrería La Madrugada", "tipo": "comida", "carta": "churreria", "bloque": [2, 4], "lado": "S", "pos": 36, "desc": "Churros y chocolate para el turno de noche."},
     {"id": "mf_farmacia", "nombre": "Farmacia del Barrio Alto", "tipo": "farmacia", "bloque": [4, 0], "lado": "N", "pos": 36, "desc": "Farmacia con botiquines."},
     {"id": "mf_curva", "nombre": "Curva del Diablo", "tipo": "carrera", "bloque": [1, 4], "lado": "S", "pos": 50, "desc": "La curva más famosa de la sierra, punto de salida de las carreras."},
     {"id": "mf_salon", "nombre": "Salón El Filón", "tipo": "casino", "bloque": [5, 3], "lado": "S", "pos": 36, "desc": "Tragaperras, ruleta y blackjack para gastarse la paga."},

@@ -3,7 +3,7 @@ from .i18n import tr
 import random
 
 from . import aspecto_gente
-from . import encuentros
+from . import encuentros, suenos
 from .adultos import FASES
 from .menus import Dialogo, Menu, Opcion
 
@@ -285,10 +285,10 @@ def vida_social(p, directo=None):
             sitio, donde, coste = det["sitio"], det["donde"], det["coste"]
             if encuentros.en_persona_activo(p) and not det["aqui"]:
                 return noches.ir_juntos(p, pers, det)            # sin saltos: id juntos al sitio y la noche empieza allí (foro 1075)
-            if coste and not p.pagar(coste):
-                return
-            p._hecho_hoy(r, "noche")
-            p.visto_con_pareja(pid)                              # una noche juntos cuenta como estar en casa (1.8.4, foro)
+            if coste and r.get("hoy", {}).get("habitacion") != p.dia:      # la habitación ya pagada hoy no se paga otra vez
+                if not p.pagar(coste):
+                    return
+                p._hecho_hoy(r, "habitacion")
             p._noche_hijo = None                                # lo que elijáis de buscar un hijo, para esta noche (menus_familia.antes_de_la_noche)
             from .intimidad import ENCUENTROS
 
@@ -300,10 +300,22 @@ def vida_social(p, directo=None):
 
             def empezar(tipo):
                 gusta = tipo == pers.get("noche", "romantico")
-                p.sumar_afinidad(pid, noches.AJ.entero("afinidad_preferida") if gusta else noches.AJ.entero("afinidad_noche"))
-                p.encuentro(pers["nombre"], tipo, donde, pid=pid, sitio=sitio)
-                if gusta:
-                    p.decir(tr('Era justo lo que le apetecía a {nombre}.').format(nombre=(pers['nombre'])))
+
+                def despues():
+                    if gusta:
+                        p.decir(tr('Era justo lo que le apetecía a {nombre}.').format(nombre=(pers['nombre'])))
+                    por_la_manana()
+                p.encuentro(pers["nombre"], tipo, donde, pid=pid, sitio=sitio, al_terminar=despues,
+                            al_contar=lambda: empieza("afinidad_preferida" if gusta else "afinidad_noche"))
+
+            def empieza(clave):
+                """La noche empieza de verdad: hasta aquí, salir del menú con Escape o decir que no no la gasta."""
+                p._hecho_hoy(r, "noche")
+                p.visto_con_pareja(pid)                          # una noche juntos cuenta como estar en casa (1.8.4, foro)
+                p.sumar_afinidad(pid, noches.AJ.entero(clave))
+                encuentros.ya_juntos(p, pid)                     # la quedada que teníais para más tarde queda hecha, sin plantón
+
+            def por_la_manana():
                 p.celos(pid, "noche")
                 noches.despues_de_la_noche(p, pid, det)
 
@@ -315,10 +327,8 @@ def vida_social(p, directo=None):
                 f = noches.fantasia(p, fid)
                 if f is None:
                     return
-                p.sumar_afinidad(pid, noches.AJ.entero("afinidad_noche"))
-                p.encuentro(pers["nombre"], f.get("tipo") or "romantico", donde, pid=pid, fantasia=fid, sitio=sitio)
-                p.celos(pid, "noche")
-                noches.despues_de_la_noche(p, pid, det)
+                p.encuentro(pers["nombre"], f.get("tipo") or "romantico", donde, pid=pid, fantasia=fid, sitio=sitio,
+                            al_contar=lambda: empieza("afinidad_noche"), al_terminar=por_la_manana)
 
             def ops_noche():
                 lista = []
@@ -331,7 +341,7 @@ def vida_social(p, directo=None):
                     lista.append(Opcion(tr("Proponerle una fantasía"), lambda: noches.menu_fantasias(p, pid, pers, fantasia),
                                         ayuda=tr("Juegos con los pies, una venda, unas esposas forradas, un juego de rol, un masaje que va a más... Algunas piden algo de la tienda discreta del club. "
                                               "Se lo puedes preguntar antes o proponérselo sin más; si no quiere, es que no, y la noche sigue libre. Lo que le encanta os acerca mucho.")))
-                lista.append(Opcion(tr("Mejor otro día"), lambda: (r["hoy"].pop("noche", None), app.cerrar(mm)),
+                lista.append(Opcion(tr("Mejor otro día"), lambda: app.cerrar(mm),
                                     ayuda=tr("Esta noche no pasa nada y no cuenta como hecho hoy. El hotel, si lo has pagado, no se devuelve.")))
                 return lista
             mm = Menu(app, tr('La noche con {nombre}').format(nombre=(pers['nombre'])) + tr(", en {donde}").format(donde=donde), ops_noche,
@@ -365,10 +375,13 @@ def vida_social(p, directo=None):
             f = fichas.get(pid)
             if f is None:
                 mujer = pers.get("genero", "m" if pers["nombre"].lower().endswith(("a", "e")) and pers["id"] not in ("andres", "ibai") else "h") == "m"
-                oficio = pers["desc"].split(".")[0].split(" de ")[0].split(" del ")[0].strip().lower()
-                f = fichas[pid] = {"nombre": pers["nombre"], "genero": "m" if mujer else "h", "edad": pers["edad"], "oficio": oficio or "vecino",
+                oficio = suenos.desc_de(p, pers).split(".")[0].split(" de ")[0].split(" del ")[0].strip().lower()
+                f = fichas[pid] = {"nombre": pers["nombre"], "genero": "m" if mujer else "h", "edad": p.vs_edad_de(pers), "oficio": oficio or "vecino",
                                    "caracter": "hablador", "confianza": 0, "frases": 0, "disponible": True, "le_atraen": "hm", "invitado": True,
                                    "limosna": False, "presentado": True, "ofendido": False}
+            nuevo = suenos.oficio_de(p, pers)                      # cumplió su sueño y cambió de oficio (suenos.py)
+            if nuevo:
+                f["oficio"] = nuevo[:1].lower() + nuevo[1:]
             f["confianza"] = int(min(60, r["afinidad"] * 0.6)) + (15 if j.pareja == pid else 0)
             f["caracter"] = "amable" if r["afinidad"] >= 40 or j.pareja == pid else "hablador"
             f["relacion"] = p.relacion_ia_txt(pid)                 # pareja, prometidos o casados, desde cuándo y si vivís juntos: la IA lo sabe
@@ -392,20 +405,19 @@ def vida_social(p, directo=None):
                     p.cambiar_animo(1)
                 elif f["confianza"] < antes - 5:
                     p.sumar_afinidad(pid, -3)
-            donde = "" if (aqui is not None and aqui.id == pers["lugar"]) or encuentros.juntos(p, pers) else tr(" por teléfono")
+            donde = "" if encuentros.es_su_sitio(p, pers, aqui) or encuentros.juntos(p, pers) else tr(" por teléfono")
             app.abrir(EntradaTexto(app, tr('Qué le dices a {nombre}{donde}').format(nombre=(pers['nombre']), donde=(donde)), hecho, maximo=200,
                                    ayuda=tr("Escribe con tus palabras: cómo te ha ido, una pregunta, un cumplido, lo que quieras. ") +
                                          (tr("Con el modo IA, contesta con libertad.") if p.ia_disponible() else tr("El juego entiende de qué va lo que escribes y contesta a eso."))))
 
         def ops():
             r = j.relaciones.get(pid)
-            l = p.lug(pers["lugar"])
             from . import vestuario
-            lista = [Opcion(tr('{nombre}, {edad} años. {desc} ').format(nombre=(pers['nombre']), edad=(pers['edad']), desc=(pers['desc'])) + encuentros.donde_txt(p, pers)
+            lista = [Opcion(tr('{nombre}, {edad} años. {desc} ').format(nombre=(pers['nombre']), edad=(p.vs_edad_de(pers)), desc=suenos.desc_de(p, pers)) + encuentros.donde_txt(p, pers)
                             + (" " + vestuario.estilo_sabido(p, pers) if vestuario.estilo_sabido(p, pers) else ""),
                             ayuda=tr("Quién es, dónde suele estar y, si ya lo sabes, el estilo de ropa que le gusta. Ir vestido a su gusto se nota en las citas."))]
             if aspecto_gente.activo(p):                          # cómo es: para quien no ve (issue 213)
-                lista.append(Opcion(lambda: tr("Cómo es: ") + aspecto_gente.texto(p, pers), ayuda=aspecto_gente.AYUDA))
+                lista.append(Opcion(lambda: tr("Cómo es: ") + aspecto_gente.texto(p, pers, p.vs_edad_de(pers)), ayuda=aspecto_gente.AYUDA))
             if encuentros.retenida(p, pers):                     # secuestrada: ni en persona ni por el móvil (familia_peligro.py)
                 return lista + [Opcion(tr("Volver"), lambda: app.cerrar())]
             miedo = p.sis.agresion_social.rechazo_txt(pid, pers)       # le atacaste: no quiere saber nada de ti (agresion_social.py)
@@ -457,9 +469,9 @@ def vida_social(p, directo=None):
                                     ayuda=tr("En persona, una vez al día. Si te escucha, la herida se cierra antes; si no, insistir hoy no sirve.")))
             from . import sistemas
             if p.acompanante and p.acompanante["pid"] == pid:
-                lista.append(Opcion(tr("Despedirte: el paseo termina aquí"), lambda: (app.cerrar(), sistemas.terminar_paseo(p)),
+                lista.append(Opcion(tr("Despedirte: el paseo termina aquí"), lambda: (app.cerrar(), sistemas.terminar_paseo(p, calle=True)),
                                     ayuda=tr("Se despide y vuelve a lo suyo. Si lo habéis pasado bien, os acerca, te sube el ánimo y cuenta como una cita.")))
-            elif aqui is not None and aqui.id == pers["lugar"]:
+            elif encuentros.es_su_sitio(p, pers, aqui):
                 lista.append(Opcion(tr("Proponerle salir contigo a dar una vuelta"), lambda: sistemas.empezar_paseo(p, pers) and [app.cerrar(x) for x in list(app.pila) if x is not p],
                                     ayuda=tr("Se viene contigo de verdad: te sigue a pie y sube al vehículo que lleves. Pasear, llevarle a comer, a un bar, al cine o a la feria le gusta y os acerca. "
                                           "Si te metes en líos con la policía, no. Una vez al día; dura como mucho tres horas del juego.")))
@@ -542,10 +554,10 @@ def vida_social(p, directo=None):
                                     ayuda=tr("Deja de salir en Vida social. No se pierde lo que habéis vivido: al final de la lista, en Personas que has quitado, la puedes recuperar.")))
             lista.append(Opcion(tr("Volver"), lambda: app.cerrar()))
             return lista
-        if nuevo and aqui is not None and aqui.id == pers["lugar"]:
+        if nuevo and encuentros.es_su_sitio(p, pers, aqui):
             p.relacion(pid)
             j.stats["conocidos"] = j.stats.get("conocidos", 0) + 1
-            app.decir(tr('Te presentas a {nombre}. {desc}').format(nombre=(pers['nombre']), desc=(pers['desc'])), True)
+            app.decir(tr('Te presentas a {nombre}. {desc}').format(nombre=(pers['nombre']), desc=suenos.desc_de(p, pers)), True)
         mf = Menu(app, pers["nombre"], ops)
         app.abrir(mf)
 
@@ -575,7 +587,7 @@ def vida_social(p, directo=None):
 
     def zona_de(pers):
         """El lugar de la persona, su localidad y su barrio, o None si el lugar ya no existe."""
-        l = p.lug(pers.get("lugar"))
+        l = encuentros.base(p, pers)                             # donde trabaja ahora, no donde trabajaba
         m = p.mapas.get(getattr(l, "mapa", None)) if l is not None else None
         if m is None:
             return None
@@ -677,7 +689,7 @@ def vida_social(p, directo=None):
             if r is None and por_ciudad and (m.id != filtro["mapa"] or (filtro["barrio"] and filtro["barrio"] != barrio_id)):
                 continue
             if r is None:
-                if aqui is not None and aqui.id == pers["lugar"]:
+                if encuentros.es_su_sitio(p, pers, aqui):
                     lista.append(Opcion(tr('Presentarte a {nombre}, que está aquí mismo').format(nombre=(pers['nombre'])), (lambda pers=pers: ficha(pers)),
                                         ayuda=tr("Te presentas y se abre su ficha: desde ahí podéis charlar, quedar o haceros regalos.")))
                 else:

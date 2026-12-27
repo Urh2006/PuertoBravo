@@ -32,6 +32,7 @@ import random
 from . import gente as G
 from . import mundo as M
 from . import policia_mapa as PM
+from . import vestuario
 from .ajustes import Ajustes
 from .entidades import Persona, Vehiculo
 
@@ -58,7 +59,7 @@ AJ = Ajustes("policia_persecucion", {
     "jurisdiccion_seg": 10,
 }, {
     "colores": [tr("gris"), tr("azul"), tr("verde"), tr("granate"), tr("beige"), tr("naranja"), tr("marrón"), tr("burdeos"), tr("turquesa"), tr("gris plata")],
-    "radio_vehiculos": ["patrulla", "furgon_asalto"],
+    "radio_vehiculos": ["patrulla", "patrulla_moto", "patrulla_quad", "furgon_asalto"],
     "nombres_perro": [tr("Rayo"), tr("Tizón"), tr("Brisa"), tr("Sultán"), tr("Lúa"), tr("Trueno"), tr("Kira"), tr("Bruno"), tr("Niebla"), tr("Coco")],
     "tipos_especial": ["especial"],
     "nombres_especial": [tr("Furgón blindado de la Unidad Especial")],
@@ -204,8 +205,13 @@ class Persecucion:
     def pol_actua(self):
         """El mismo predicado, para la radio: en tierra, el de las patrullas; en el mar, las lanchas de una huida por mar."""
         if self.mundo.tipo == "mar":
-            return bool(self.cfg["unidades_especiales"]) and self.j.estrellas >= AJ("lancha_nivel")
+            return self._pol_lanchas_valen()
         return self._pol_ciudad()
+
+    def _pol_lanchas_valen(self):
+        """¿Hay lanchas para el nivel que llevas? A nado salen antes que en barco (huida_agua.py)."""
+        h = self.sis.huida_agua
+        return (bool(self.cfg["unidades_especiales"]) or h.en_curso or h.grado() != "no" and self.j.veh is None) and self.j.estrellas >= h.nivel(AJ("lancha_nivel"))
 
     def _pol_coche(self):
         """Vas al volante de algo que rueda por la calle: ni barco, ni lo que vuela."""
@@ -227,6 +233,7 @@ class Persecucion:
     def actualizar_persecucion(self, dt):
         j = self.j
         self.sis.jurisdiccion.paso(dt)                           # buscado donde no hay policía: se pierde (jurisdiccion.py)
+        self.sis.huida_agua.paso(dt)                             # si te tiraste al agua, te siguen por el mar
         if j.estrellas <= 0:
             if self.pol_control or self.pol_salidas or self.pol_pinchos or self.pol_perro or self.pol_lanchas:
                 self.pol_limpiar()
@@ -236,7 +243,7 @@ class Persecucion:
         if self.sv_policia_comun():                              # en un servidor con policía común: solo la radio
             if not self.pol_aviso_sv and any(self.cfg[k] for k in ("controles_pinchos", "perros_policia", "unidades_especiales")):
                 self.pol_aviso_sv = True
-                self.decir(AJ.frase("frases_servidor"))
+                self.decir(AJ.frase("frases_servidor"), prioridad="secundario")
             self._pol_radio(dt)
             return
         if not self.pol_local():
@@ -257,7 +264,8 @@ class Persecucion:
         d = self.pol_perro
         if d is not None and not d.muerto and d.dist(x, y) < 30 and not getattr(d, "t_come", 0) > 0:
             return True
-        return any(not v.muerto and v.dist(x, y) < AJ("lancha_contacto") for v in self.pol_lanchas)
+        agua = self.sis.huida_agua.contacto()                    # a nado: desde la orilla te ven, y bajo el agua no
+        return agua if agua is not None else any(not v.muerto and v.dist(x, y) < AJ("lancha_contacto") for v in self.pol_lanchas)
 
     def pol_limpiar(self):
         """La búsqueda se acaba, o cambias de localidad: fuera controles, pinchos, el perro y las lanchas."""
@@ -294,9 +302,11 @@ class Persecucion:
         if destino is None or j.estrellas <= 0 or not self.pol_local():
             return None
         if destino.tipo == "mar" and self.mundo.tipo != "mar":
-            if not (self.cfg["unidades_especiales"] and j.estrellas >= AJ("lancha_nivel") and PM.de(self.mundo)["lanchas"]):
+            if not (self._pol_lanchas_valen() and PM.de(self.mundo)["lanchas"]):
                 return None
             modo = "mar"
+        elif self.sis.huida_agua.a_tierra(destino):
+            modo = "sigue"
         else:
             modo = PM.de(destino)["persecucion"] or PM.de(self.mundo)["persecucion"]
             if not modo:
@@ -432,7 +442,7 @@ class Persecucion:
             self.pol_control = c
             self.j.stats["controles"] = self.j.stats.get("controles", 0) + 1
             self.app.vibrar(0.4, 0.4, 200)
-            self.decir(AJ.frase("frases_control", metros=M.metros(dist), calle=r["calle"], tramo=tramo))
+            self.decir(AJ.frase("frases_control", metros=M.metros(dist), calle=r["calle"], tramo=tramo), prioridad="urgente")
             self.pol_radio("radio_control", prioridad=True, calle=r["calle"], tramo=tramo)
             return c
         return None
@@ -460,7 +470,7 @@ class Persecucion:
         if c["salida"] is not None:
             if not c.get("avisado") and d < 150:
                 c["avisado"] = True
-                self.decir(AJ.frase("frases_salida_cerca", destino=c["destino"], metros=M.metros(d)))
+                self.decir(AJ.frase("frases_salida_cerca", destino=c["destino"], metros=M.metros(d)), prioridad="urgente")
             return
         r = self._pol_ruta(v)
         if r is None or r["tipo"] != c["tipo"] or r["idx"] != c["idx"]:
@@ -470,7 +480,7 @@ class Persecucion:
             return
         while c["avisos"] and falta <= c["avisos"][0]:
             c["avisos"].pop(0)
-            self.decir(AJ.frase("frases_control_cerca", metros=M.metros(falta), calle=c["calle"]))
+            self.decir(AJ.frase("frases_control_cerca", metros=M.metros(falta), calle=c["calle"]), prioridad="urgente")
 
     def _pol_romper(self, c, v):
         from . import sistemas
@@ -610,7 +620,7 @@ class Persecucion:
              "t_fin": self.t + AJ("pinchos_vida"), "antes": r["along"], "t_son": self.t + 2.0}
         self.pol_pinchos = b
         self.son("pinchos", xy=(x, y), ref=8, maxd=220)
-        self.decir(AJ.frase("frases_pinchos", metros=M.metros(dist), calle=r["calle"]))
+        self.decir(AJ.frase("frases_pinchos", metros=M.metros(dist), calle=r["calle"]), prioridad="urgente")
         self.pol_radio("radio_pinchos", calle=r["calle"])
         return b
 
@@ -642,7 +652,7 @@ class Persecucion:
             self.son("pinchazo", xy=(v.x, v.y))
             self.app.vibrar(1.0, 0.6, 400)
             self.j.stats["pinchazos_policia"] = self.j.stats.get("pinchazos_policia", 0) + 1
-            self.decir(AJ.frase("frases_pinchos_revienta"))
+            self.decir(AJ.frase("frases_pinchos_revienta"), prioridad="urgente")
             self.pol_radio("radio_pinchos_ok", prioridad=True, calle=b["calle"])
         else:
             self.son("pinchos", xy=(v.x, v.y), vol=0.6)
@@ -704,7 +714,7 @@ class Persecucion:
         self.pol_perro = d
         self.son("ladrido", xy=(ox, oy), ref=6, maxd=160, tono=0.72)
         self.app.vibrar(0.4, 0.4, 200)
-        self.decir(AJ.frase("frases_perro", perro=nombre, situar=self.situar(ox, oy, tr("Viene"))))
+        self.decir(AJ.frase("frases_perro", perro=nombre, situar=self.situar(ox, oy, tr("Viene"))), prioridad="urgente")
         self.pol_radio("radio_perro", prioridad=True, perro=nombre, calle=self._pol_calle_de(x, y))
         return d
 
@@ -741,7 +751,7 @@ class Persecucion:
         d.t_caza += dt
         if not d.cansado and d.t_caza >= AJ("perro_aguante"):
             d.cansado = True
-            self.decir(AJ.frase("frases_perro_cansado", perro=nombre))
+            self.decir(AJ.frase("frases_perro_cansado", perro=nombre), prioridad="secundario")
         vel = AJ("perro_vel_cansado") if d.cansado else AJ("perro_vel")
         if self.rendido:                                         # con las manos arriba, se sienta y espera a los agentes
             vel = 0.0
@@ -771,7 +781,7 @@ class Persecucion:
         self.pol_t_frenado = self.t + AJ("perro_frena_seg")
         if random.random() * 100 < AJ("perro_derriba"):
             self.pol_t_derribado = self.t + AJ("perro_derribo_seg")
-            self.decir(AJ.frase("frases_perro_derriba", perro=nombre))
+            self.decir(AJ.frase("frases_perro_derriba", perro=nombre), prioridad="urgente")
         else:
             self.decir(AJ.frase("frases_perro_muerde", perro=nombre))
         if AJ("perro_dano") > 0:
@@ -840,21 +850,21 @@ class Persecucion:
         j = self.j
         self.pol_lanchas = [v for v in self.pol_lanchas if not v.muerto and v in self.vehiculos]
         en_mar = self.mundo.tipo == "mar"
-        vale = self.cfg["unidades_especiales"] and en_mar and j.estrellas >= AJ("lancha_nivel")
+        vale = en_mar and self._pol_lanchas_valen()
         for v in list(self.pol_lanchas):
             if not vale or v.dist(*self.pos()) > 800:
                 self.quitar_vehiculo(v)
                 self.pol_lanchas.remove(v)
                 continue
             self._pol_lancha_paso(v, dt)
-        if not vale or not j.veh:
+        if not vale or not (j.veh or self.sis.huida_agua.en_curso):
             if not vale:
                 self.pol_t.pop("lancha", None)
             return
         if not self._pol_toca("lancha", "lancha_primero"):
             return
         self._pol_espera("lancha", "lancha_cada")
-        if len(self.pol_lanchas) < AJ.entero("lancha_max"):
+        if len(self.pol_lanchas) < self.sis.huida_agua.lanchas(AJ.entero("lancha_max")):
             self.pol_lancha()
 
     def pol_lancha(self):
@@ -877,17 +887,17 @@ class Persecucion:
         self.vehiculos.append(v)
         self.pol_lanchas.append(v)
         self.son("notificacion", cat="interfaz")
-        self.decir(AJ.frase("frases_lancha", nombre=v.nombre, situar=self.situar(lx, ly, tr("Viene"))))
+        self.decir(AJ.frase("frases_lancha", nombre=v.nombre, situar=self.situar(lx, ly, tr("Viene"))), prioridad="urgente")
         self.pol_radio("radio_lancha", prioridad=True, donde=self.mundo.describir(x, y))
         return v
 
     def _pol_lancha_paso(self, v, dt):
         j = self.j
-        px, py = self.pos()
+        px, py = self.sis.huida_agua.donde()                     # bajo el agua, te buscan donde te vieron
         d = v.dist(px, py)
         desv = M.norm180(M.rumbo_a(px - v.x, py - v.y) - v.rumbo)
         v.rumbo = (v.rumbo + max(-70 * dt, min(70 * dt, desv))) % 360
-        meta = AJ("lancha_vel") if d > 15 else max(4.0, abs(j.veh.vel) if j.veh else 4.0)
+        meta = AJ("lancha_vel") if d > 15 else max(4.0, abs(j.veh.vel)) if j.veh else 1.2
         v.vel += max(-6 * dt, min(6 * dt, meta - v.vel))
         rad = math.radians(v.rumbo)
         nx, ny = v.x + math.sin(rad) * v.vel * dt, v.y + math.cos(rad) * v.vel * dt
@@ -905,7 +915,7 @@ class Persecucion:
             self.son("choque_leve", xy=(v.x, v.y))
             self.danar_vehiculo(j.veh, 6)
             v.vel *= 0.5
-        if d > AJ("lancha_alcance") or self.rendido:            # con las manos arriba, no disparan
+        if d > AJ("lancha_alcance") or self.rendido or not self.sis.huida_agua.disparan():            # con las manos arriba, no disparan
             return
         v.t_disparo -= dt
         if v.t_disparo > 0:
@@ -996,7 +1006,7 @@ class Persecucion:
             rumbo = M.NOMBRE_DIR[v.dir] if self.modo_asistido() else M.cardinal(v.rumbo)
             return self.pol_radio("radio_vehiculo", prioridad, vehiculo=v.modelo["nombre"], color=self.color_vehiculo(v), dir=rumbo, calle=calle)
         if v is None and antes is not None and math.hypot(x - antes[0], y - antes[1]) > 4:
-            return self.pol_radio("radio_pie", prioridad, ropa=j.ropa, dir=M.cardinal(M.rumbo_a(x - antes[0], y - antes[1])), calle=calle)
+            return self.pol_radio("radio_pie", prioridad, ropa=vestuario.ropa_txt(self), dir=M.cardinal(M.rumbo_a(x - antes[0], y - antes[1])), calle=calle)
         return self.pol_radio("radio_quieto", prioridad, calle=calle)
 
     def pol_nivel_sube(self, n):

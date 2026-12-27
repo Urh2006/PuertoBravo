@@ -1032,6 +1032,24 @@
      "nombre": "el camino de tierra del Sauce"
     }
    ],
+   "elementos": [
+    {
+     "tipo": "puente",
+     "nombre": "el puente del Sauce",
+     "en": 0.08,
+     "largo": 0.6
+    },
+    {
+     "tipo": "paso_nivel",
+     "nombre": "el paso a nivel de los Trigales",
+     "en": 0.17
+    },
+    {
+     "tipo": "cruce",
+     "nombre": "el cruce de los Trigales",
+     "en": 0.28
+    }
+   ],
    "paradas": [
     {
      "tipo": "venta",
@@ -1097,6 +1115,9 @@
   {
    "id": "liebre",
    "nombre": "liebre",
+   "genero": "m",
+   "plural": "liebres",
+   "kg": 2.5,
    "estaciones": [
     "otoño",
     "invierno"
@@ -1115,6 +1136,9 @@
   {
    "id": "codorniz",
    "nombre": "codorniz",
+   "genero": "m",
+   "plural": "codornices",
+   "kg": 0.1,
    "estaciones": [
     "verano",
     "otoño"

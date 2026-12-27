@@ -106,9 +106,11 @@ def test_los_sucesos_salen_de_los_datos_y_se_quitan_por_tipo(robot):
     p = _partida(robot)
     ids = [s["id"] for s in p.datos["sucesos"]]
     assert ids[:4] == ["maletin", "atraco", "banda", "te_siguen"]
+    asaltos = ["asalto_casa", "asalto_tienda", "asalto_grande"]      # a un sitio del mapa (foro 1556)
+    assert ids[4:7] == asaltos
     # y los del campo y el mar (foro 1293), que solo salen allí
-    assert all(set(s.get("entornos") or ()) <= {"rural", "campo", "granja", "mar"} for s in p.datos["sucesos"][4:]), ids[4:]
-    p.cfg["sucesos_apagados"] = ["atraco", "banda", "te_siguen"]
+    assert all(set(s.get("entornos") or ()) <= {"rural", "campo", "granja", "mar"} for s in p.datos["sucesos"][7:]), ids[7:]
+    p.cfg["sucesos_apagados"] = ["atraco", "banda", "te_siguen"] + asaltos
     assert [s["id"] for s in p.sucesos_posibles()] == ["maletin"]
     ev = _un_suceso(robot, p)
     assert ev and ev["tipo"] == "maletin" and ev["clase"] == "objeto" and "maletín" in robot.dicho()

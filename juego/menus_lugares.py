@@ -5,6 +5,7 @@ import random
 
 from . import banco_intereses, contenido, contratos, epocas, ficha_vehiculo, mundo as M, cruces, carretera, carretera_viaje, menus_contrabando, oficios_jugados
 from .extras import agua_de
+from .formato import euros
 from .menus import Menu, Opcion, pedir_numero
 
 PELICULAS = [
@@ -15,10 +16,10 @@ PELICULAS = [
     tr("«Rápidos y jubilados»: persecuciones en utilitario a cuarenta por hora. Una joya."),
     tr("«La venganza del boquerón»: cine de terror marinero. Sales con hambre."),
 ]
-def _menu(p, l, ops, intro=None):
+def _menu(p, l, ops, intro=None, clase=Menu):
     ops = __import__("juego.golpes_oficios", fromlist=["x"]).con_lugar(p, l, ops)      # uniformes, retos a navaja, sitios, materiales, asignaturas (1.8.3)
     ops = oficios_jugados.con_lugar(p, l, ops)                   # los oficios, los deportes, los alquileres... como en menus_lugar._menu_lugar
-    m = Menu(p.app, lambda: tr('{nombre}. Tienes {dinero} euros').format(nombre=(l.nombre), dinero=(p.j.dinero)), ops, intro=intro)
+    m = clase(p.app, lambda: tr('{nombre}. Tienes {dinero} euros').format(nombre=(l.nombre), dinero=(p.j.dinero)), ops, intro=intro)
     p.app.abrir(m)
     return m
 
@@ -548,6 +549,7 @@ def nautica(p, l):
         return f
     ops = [Opcion(lambda mo=mo: tr('{nombre}: {precio} euros').format(nombre=(mo['nombre']), precio=mk.precio_dicho("vehiculo", l, mo["id"], int(mo["precio"]))),
                   comprar(mo), ayuda=ficha_vehiculo.ayuda_compra(p, mo)) for mo in p.datos["vehiculos"] if mo.get("barco") and mo.get("precio")]
+    ops += p.sis.aspecto_vehiculos.opcion_tienda(mo for mo in p.datos["vehiculos"] if mo.get("barco") and mo.get("precio"))      # cómo es cada barco por fuera
     from . import pecios
     ops.append(pecios.opcion_nautica(p))                         # el equipo de buceo con propulsor (issue 58)
     from . import astillero
@@ -616,6 +618,7 @@ def concesionario(p, l):
                   comprar(mo), ayuda=ficha_vehiculo.ayuda_compra(p, mo))
            for mo in p.datos["vehiculos"] if mo.get("precio") and not mo.get("barco") and (not marcas or mo["id"] in marcas) and epocas.se_vende_aqui(p, mo, "vehiculo")]
     from . import motos
+    ops += p.sis.aspecto_vehiculos.opcion_tienda(mo for mo in p.datos["vehiculos"] if mo.get("precio") and not mo.get("barco") and (not marcas or mo["id"] in marcas) and epocas.se_vende_aqui(p, mo, "vehiculo"))
     casco = motos.opcion_casco(p, l, Opcion)                     # en las tiendas de motos, el casco (1.8.3)
     if casco is not None:
         ops.append(casco)
@@ -707,7 +710,7 @@ def banco(p, l):
         ops.insert(13, Opcion(lambda: tr("Créditos, hipotecas y obligaciones. ") + mh.banco_txt(p), lambda: mh.menu_banco(p, l),
                              ayuda=tr("Pedir un crédito personal, ver tus cuotas y liquidarlas, y consultar lo que te van a cobrar de facturas e impuestos. "
                                    "Lo que te prestan depende de tu prestigio, de tus ingresos estables y de tus antecedentes.")))
-        ops[14:14] = p.sis.vida_mas.opciones_seguros()
+        ops[14:14] = p.sis.vida_mas.opciones_seguros() + p.sis.plazos_fijos.opciones_banco()      # los seguros y los plazos fijos (issue 258)
     _menu(p, l, ops)
 
 
@@ -747,22 +750,35 @@ def empenos(p, l):
     m = _menu(p, l, ops)
 
 
+def vender_pesca_directa(p):
+    """Vende de una vez la pesca en la pescadería: antes, el inspector de la veda; el ingreso, justificado en un servidor.
+    Devuelve (aviso, n, total), o None si no traes pesca."""
+    j = p.j
+    if not j.pescado:
+        return None
+    aviso = p.sis.pesca_mas.revisar_veda()                   # lo que está en veda, si hay inspector (pesca_mas.py)
+    total = sum(x["valor"] for x in j.pescado)
+    n = len(j.pescado)
+    j.pescado = []
+    contenido.ingreso(p, "pesca", total)                     # el servidor puede auditar también la venta directa
+    p.dar_dinero(total)
+    p.son("dinero", cat="interfaz")
+    return aviso, n, total
+
+
 def pescaderia(p, l):
     app = p.app
     j = p.j
 
     def vender():
-        if not j.pescado:
+        r = vender_pesca_directa(p)
+        if r is None:
             app.decir(tr("No traes pescado. Sal al mar en barco y pulsa P para pescar."), True)
             return
-        aviso = p.sis.pesca_mas.revisar_veda()                   # lo que está en veda, si hay inspector (pesca_mas.py)
+        aviso, n, total = r
         if aviso:
             app.decir(aviso, True)
-        total = sum(x["valor"] for x in j.pescado)
-        n = len(j.pescado)
-        j.pescado = []
-        p.dar_dinero(total)
-        app.decir(tr('Vendes {n} capturas por {total} euros.').format(n=(n), total=(total)), True)
+        app.decir(tr("Vendes {n} capturas por {euros}.").format(n=n, euros=euros(total)), True)
     from . import limpieza
     m = _menu(p, l, lambda: [Opcion(lambda: tr('Vender tu pesca: {len} capturas por {sum} euros').format(len=(len(j.pescado)), sum=(sum(x['valor'] for x in j.pescado))), vender,
                                     ayuda=tr("Vendes todo lo que has pescado de una vez y cobras al momento. Se pesca en barco, pulsando P, o desde un muelle.")),
@@ -819,15 +835,17 @@ def gimnasio(p, l):
 
 
 def ropa(p, l):
-    """La tienda de ropa: ropa por estilos, calzado y complementos (vestuario.py), y la mochila grande."""
+    """La tienda de ropa: ropa por estilos, calzado y complementos (vestuario.py), la cesta (cesta_ropa.py) y la mochila grande."""
     from . import mochila, vestuario
+    p.sis.cesta_ropa.entrar()
     ops = vestuario.menu_tienda(p, l, Menu, Opcion, _menu)
     ops.append(Opcion(tr("Vestirte con lo que ya tienes"), lambda: vestuario.menu_vestirte(p, l),
                       ayuda=tr("Lo que has comprado alguna vez es tuyo: aquí, o en tus casas, te lo pones sin pagar.")))
     ops += mochila.opcion_mochila_grande(p, lambda: None)
     ops += p.sis.ropa_hijos.opciones_tienda()                  # ropa para tus hijos (1.8.5, issue 114)
     ops.append(Opcion(lambda: p.aspecto_txt(), ayuda=tr("Lo que llevas puesto ahora. Hay quien se fija en tu estilo, y en una cita se nota si vas a su gusto.")))
-    _menu(p, l, ops)
+    ops += p.sis.cesta_ropa.opcion(lambda: None)
+    _menu(p, l, ops, clase=p.sis.cesta_ropa.menu)
 
 
 def cine(p, l):
@@ -917,8 +935,9 @@ def taberna(p, l):
             contratos.menu_contratos(p, l)
 
     def despedir():
-        n = sum(1 for e in p.personas if e.tipo == "aliado")
-        p.personas = [e for e in p.personas if e.tipo != "aliado"]
+        suyos = [e for e in p.personas if e.tipo == "aliado" and not getattr(e, "de_banda", False)]      # los de tu banda no son guardaespaldas: se quedan
+        n = len(suyos)
+        p.personas = [e for e in p.personas if e not in suyos]
         app.decir(tr("Despides a tus guardaespaldas.") if n else tr("No tienes guardaespaldas."), True)
     AY_DADOS = tr("Tiras dos dados contra la casa. Si sacas más, ganas lo apostado; si empatáis, lo recuperas; si sacas menos, lo pierdes.")
     ops = ([Opcion(tr('Tomar una copa: {precio} euros').format(precio=(p.precio('copa_bar', 6))), lambda: p.consumir("alcohol", de_inventario=False) if p.pagar(p.precio("copa_bar", 6)) else None, ayuda=tr("Alcohol: sube el ánimo, pero caminas torcido y apuntas peor."))] if p.modo_adulto() else []) + \

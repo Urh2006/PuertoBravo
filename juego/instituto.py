@@ -271,6 +271,27 @@ class Instituto(Subsistema):
             return int(pm.get("vuelta_abs", 0)) % 24
         return None
 
+    def ausente(self, h, dia, hora):
+        """¿Está fuera de casa a esa hora: en el colegio, en el instituto (o de novillos) o con sus amigos? La hora a la que
+        vuelve, o None si está en casa. Vale para una hora que ya ha pasado hoy."""
+        p = self.p
+        etapa = p.fam_etapa(h)["id"]
+        if etapa == "nino":
+            hoy = h.get("hoy") or {}
+            if hoy.get("colegio") != dia or hoy.get("sin_colegio") == dia or not F.AJ("colegio_desde") <= hora < F.AJ("salida_hasta"):
+                return None
+            return F.AJ.entero("salida_desde") if hora < F.AJ("salida_desde") else F.AJ.entero("salida_hasta") if hoy.get("recoger") != dia else None
+        if etapa != "adolescente":
+            return None
+        i = h.get("insti") or {}
+        recogido = i.get("dia") == dia and i.get("recogido")
+        if self.activo() and self.lectivo(dia) and AJ("entrada") <= hora < AJ("salida") and not recogido:
+            return AJ.entero("salida")
+        pm = self.permiso(h)
+        if self.permiso_activo() and pm and pm.get("tipo") in FUERA and not pm.get("fin") and AJ("permiso_desde") <= hora:
+            return int(pm.get("vuelta_abs", 0)) % 24
+        return None
+
     def _hora_permiso(self, h, k, avisar):
         p = self.p
         pm = self.permiso(h)

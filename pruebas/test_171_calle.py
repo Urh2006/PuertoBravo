@@ -387,6 +387,8 @@ def test_hay_patrullas_que_circulan_sin_buscarte(robot, datos_de_serie):
     assert all(v in p.vehiculos and v.sirena is None for v in rondas) and p.j.estrellas == 0       # siguen ahí, sin sirena, y nadie te busca
     assert any(abs(v.x - x) + abs(v.y - y) > 20 for v, (x, y) in zip(rondas, donde))              # y se mueven
     # ven los delitos que cometes cerca, y dan pie a las multas de tráfico
+    for k, v in enumerate(rondas):                                # en su ronda han podido acercarse: lejos, para la primera mitad
+        v.x, v.y = p.pos()[0] + 400 + 20 * k, p.pos()[1]
     p.delito(2, "prueba")
     lejos = p.j.puntos_busqueda
     v = rondas[0]
@@ -967,7 +969,14 @@ def test_las_opciones_estan_en_el_menu_con_su_ayuda(robot):
              "contrabando_trailer": True, "retenes": "normal", "contrabando_avion": True, "trastiendas": True, "banda_confianza": True,   # y el contrabando pesado (foro 1202)
              "infiltrado_comisaria": "normal", "abogado_banda": "normal", "tratos_casino": "normal", "golpes_policia": True,      # y los tratos sucios (foro 1202)
              "sucesos_entorno": True, "sucesos_campo": "normales", "sucesos_mar": "normales",      # y cada suceso en su sitio, el campo y el mar (foro 1293)
-             "atropello_escena": True, "policia_dureza": "normal"}      # y la escena del atropello (PR 226) y lo dura que es la policía (foro 1300)
+             "atropello_escena": True, "policia_dureza": "normal",      # y la escena del atropello (PR 226) y lo dura que es la policía (foro 1300)
+             "criptas_salas": "todas", "criptas_trampas": "oido", "criptas_restaurar": "oido", "criptas_equipo": "normal", "criptas_permiso": True, "criptas_compania": True,
+             "criptas": "normal", "ring_calle": "normal",               # y las criptas del cementerio y las peleas clandestinas (1.8.9, PR 236 y 237)
+             "nombres_peatones": "no", "nombres_lista": [], "conocidos_calle": "normal",      # y los nombres de los peatones y cruzarte con quien conoces (issue 304)
+             "cielo_ambiente": "normal", "cielo_avisos": "primera",      # y los aparatos que cruzan el cielo (foro)
+             "policia_moto": True, "golpes_alarma": "como_ahora", "golpes_botin": "como_ahora",      # y la policía en moto (PR 314), la alarma y el botín
+             "persecucion_agua": "normal", "asaltos_locales": "normales", "mascaras": "normal", "captura_bandas": "normal", "captura_trato": "normal",
+             "animales_sueltos": "espaciado", "devolver_perdido": "en_persona"}      # y lo del foro 1556: el mar, los asaltos, la cara tapada, el secuestro y lo perdido
     for k, v in serie.items():
         assert config.POR_DEFECTO[k] == v, k
     menus_juego.opciones(robot.app)

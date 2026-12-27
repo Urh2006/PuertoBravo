@@ -8,6 +8,8 @@
 - Primero su ladrido o su gemido y luego la frase: los avisos del perro no se pisan con su sonido.
 - Un gato en casa: se adopta en la protectora y vive en una casa tuya, siempre la misma hasta que lo cambies. No sale
   contigo. Si le das de comer y le haces caso, te sube el ánimo cuando llegas a esa casa; si lo olvidas, se esconde.
+  Su comida, los juegos, los trucos y los arañazos: gato_casa.py.
+- Si lo eliges en Opciones, los que están muy descuidados se escapan a la protectora: mascotas_escapan.py.
 - Dónde vive cada animal, el móvil «Tus animales» y el vecino que los cuida: mascotas_hogar.py y menus_animales.py. Los
   perros que guardan tus sitios, varios perros y el rastreo de personas: perros_guardia.py (foro, mensaje 1327).
 
@@ -16,6 +18,8 @@ Subsistema p.sis.mascotas; el estado en j.mascotas_mas (estado_evolucion.py). Lo
 """
 import random
 
+from . import gato_casa
+from . import mascotas_escapan as ME
 from . import mascotas_hogar as H
 from . import menus_animales
 from . import perros
@@ -102,7 +106,8 @@ class Mascotas(Subsistema):
         return PG.aviso(self.p, tipo, ident)
 
     def cabe_otro_perro(self):
-        return PG.total(self.p) < PG.max_perros(self.p) or not activo(self.p)
+        """Los que se han escapado también cuentan: hay que poder recuperarlos (mascotas_escapan.py)."""
+        return PG.total(self.p) + len(ME.fuera(self.p, "perro", "guardian")) < PG.max_perros(self.p) or not activo(self.p)
 
     # ------------------------------------------------------------------ el perro
     def perro_quieto(self, d, dt):
@@ -197,9 +202,9 @@ class Mascotas(Subsistema):
     def opciones_protectora(self, Opcion):
         """En la protectora: el veterinario, la vacuna y adoptar un gato."""
         p, st = self.p, self.j.mascotas_mas
+        ops = ME.opciones_protectora(p, lambda: p.app.pila[-1].refrescar(False))
         if not activo(p):
-            return []
-        ops = []
+            return ops
         if p.j.perro:
             precio = AJ.entero("veterinario_precio") if st.enfermo else AJ.entero("vacuna_precio")
 
@@ -211,7 +216,7 @@ class Mascotas(Subsistema):
             vacunado = st.vacuna >= p.dia
             ops.append(Opcion(tr("Veterinario para {perro}: {e} euros").format(perro=p.j.perro, e=precio) + (tr(". Vacunado hasta el día {d}").format(d=st.vacuna) if vacunado else ""), vet,
                               ayuda=tr("Cura a tu perro si está enfermo y le pone la vacuna, que le protege unos días.")))
-        if not st.gato:
+        if not st.gato and not ME.fuera(p, "gato"):              # si se te ha escapado, primero se hacen las paces con él
             nombre = random.choice(AJ.lista("nombres_gato") or [tr("Mishi")])
             sexo = random.choice("hm")
 
@@ -224,11 +229,11 @@ class Mascotas(Subsistema):
                     return
                 st.gato = {"nombre": nombre, "vinculo": 30, "hambre": 0, "casa": casa.id, "sexo": sexo}
                 p.son("mascota_gato", cat="interfaz")
-                p.app.decir(tr("{n} se viene a vivir a {c}. Allí le darás de comer y le harás caso, en el menú de la casa. En el móvil, Tus animales, l{o} cambias de casa.")
-                            .replace("{o}", "a" if sexo == "m" else "o").format(n=nombre, c=p.nombre_lugar(casa)), True)
+                p.app.decir((tr("{n} se viene a vivir a {c}. Allí le darás de comer y le harás caso, en el menú de la casa. En el móvil, Tus animales, l{o} cambias de casa.")
+                            .replace("{o}", "a" if sexo == "m" else "o").format(n=nombre, c=p.nombre_lugar(casa)) + " " + gato_casa.regalo(p)).strip(), True)
             ops.append(Opcion(tr("Adoptar a {n}, un gato para tu casa, {sexo}: {e} euros").format(n=nombre, sexo=H.sexo_txt(sexo), e=AJ.entero("gato_precio")), adoptar,
                               ayuda=tr("Vive en una casa tuya, la de esta localidad o la primera que tengas, y no sale contigo. Si lo cuidas, te sube el ánimo al llegar a esa casa.")))
-        return ops + menus_animales.opciones_protectora(p)
+        return ops + gato_casa.opciones_compra(p) + menus_animales.opciones_protectora(p)
 
     # ------------------------------------------------------------------ el gato
     def opciones_casa(self, Opcion, refrescar=None):
@@ -238,20 +243,9 @@ class Mascotas(Subsistema):
         if not activo(p) or not g:
             return []
 
-        def caricia():
-            g["vinculo"] = min(100, int(g.get("vinculo", 0)) + AJ.entero("gato_vinculo_caricia"))
-            p.son("mascota_gato", cat="interfaz")
-            p.app.decir(tr("{n} ronronea.").format(n=g["nombre"]), True)
-
-        def comida():
-            g["hambre"] = 0
-            g["vinculo"] = min(100, int(g.get("vinculo", 0)) + AJ.entero("gato_vinculo_comida"))
-            p.son("mascota_gato", cat="interfaz")
-            p.app.decir(tr("Le pones comida a {n}. Come despacio, mirándote de reojo.").format(n=g["nombre"]), True)
         estado = tr("con hambre") if int(g.get("hambre", 0)) >= 50 else tr("bien")
         return [Opcion(tr("{n}, tu gato: {e}, cariño {v} de 100").format(n=g["nombre"], e=estado, v=g.get("vinculo", 0)),
-                       ayuda=tr("Dale de comer cada día y hazle caso: así te recibe al llegar y te sube el ánimo.")),
-                Opcion(tr("Acariciar a {n}").format(n=g["nombre"]), caricia, ayuda=tr("Le das cariño a tu mascota: se pone contenta y te hace más caso.")), Opcion(tr("Dar de comer a {n}").format(n=g["nombre"]), comida, ayuda=tr("Le das de comer a tu mascota."))]
+                       ayuda=tr("Dale de comer cada día y hazle caso: así te recibe al llegar y te sube el ánimo."))] + gato_casa.opciones(p, g, refrescar)
 
     def opciones_lugar(self, l):
         """En la casa donde vive: tu gato, que sale a recibirte una vez al día; y en un sitio tuyo, los perros que lo guardan
@@ -263,7 +257,7 @@ class Mascotas(Subsistema):
         if getattr(self, "_recibido", None) != p.dia:
             self._recibido = p.dia
             self.al_llegar_a_casa()
-        return self.opciones_casa(Opcion) + guardianes
+        return self.opciones_casa(Opcion, lambda: self.p.app.pila[-1].refrescar(False)) + guardianes
 
     def al_llegar_a_casa(self):
         """Al entrar en tu casa: tu gato te recibe (o no)."""
@@ -280,6 +274,7 @@ class Mascotas(Subsistema):
     def _al_dia(self, dia):
         p, st = self.p, self.j.mascotas_mas
         if not activo(p):
+            ME.aparecer(p)
             return
         if p.j.perro and not st.enfermo:
             prob = AJ("enferma_vacunado_pct") if st.vacuna >= dia else AJ("enferma_pct")
@@ -293,6 +288,7 @@ class Mascotas(Subsistema):
                 g["vinculo"] = max(0, int(g.get("vinculo", 0)) - 5)
         cuida = H.al_dia(p)                                      # el vecino de confianza les da de comer (mascotas_hogar.py)
         PG.al_dia(p, cuida)
+        ME.al_dia(p, cuida)
 
 
 def opciones(si_no, lista_p, D):
@@ -308,6 +304,8 @@ def opciones(si_no, lista_p, D):
                        "se mudan antes de firmar; con los lleva solo, van a otra casa tuya, la de la misma localidad si la hay, y se dice. Al vender, se van con tus cosas "
                        "a la casa que elijas. Si una casa deja de ser tuya de otra forma, se mudan solos y se dice; sin otra casa, al gato lo cuidan en la protectora y "
                        "el perro vuelve contigo."), depende=dep),
+            *gato_casa.opciones_ajuste(lista_p, dep),
+            *ME.opciones_ajuste(lista_p, dep),
             lista_p("perros_max", tr("Cuántos perros puedes tener"), {3: tr("tres"), 1: tr("uno, como antes"), 6: tr("seis")},
                     tr("Con más de uno, en la protectora adoptas otros perros además del que va contigo, cada uno con su nombre, su raza, su adiestramiento, su lealtad "
                        "y su salud. Guardan tus sitios, y en el móvil, Tus animales, te llevas a otro contigo: el que iba contigo se queda en su lugar. Con tres, que es "

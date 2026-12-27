@@ -123,6 +123,7 @@
       "barata_pct": 55,
       "cara_pct": 90,
       "muebles_pct": 40,
+      "laboratorio_pct": 40,
       "frases_vendida": [
         "Firmas en la inmobiliaria y entregas las llaves: {casa} ya no es tuya. Te ingresan {euros} euros.",
         "Vendes {casa}. Después de las firmas y los papeles, cobras {euros} euros."
@@ -135,6 +136,12 @@
       ],
       "frases_mudanza_pareja": [
         "{n} y tú os mudáis a {otra}."
+      ],
+      "frases_quitar_mueble": [
+        "Vienen a llevárselo y queda el hueco. {mueble}: te dan {euros}."
+      ],
+      "frases_quitar_laboratorio": [
+        "Desmontas el laboratorio y ventilas el cuarto hasta que no queda ni rastro. Te dan {euros} por el equipo."
       ]
     }
   ],
@@ -160,6 +167,11 @@
       "amortiguar_poco": 0.4,
       "amortiguar_normal": 0.7,
       "amortiguar_mucho": 1,
+      "golpe_kmh": 20,
+      "golpe_bajada_pct": 50,
+      "golpe_abierto_pct": 80,
+      "golpe_chapa": 0.3,
+      "golpe_suave": 0.4,
       "armas_pesadas": [
         "subfusil",
         "fusil",
@@ -204,6 +216,9 @@
       ],
       "frases_hablar_lejos": [
         "Junto al coche no hay nadie con quien hablar."
+      ],
+      "frases_golpe_chapa": [
+        "Con las ventanillas subidas no te alcanzan: los golpes se los lleva la chapa."
       ]
     }
   ],

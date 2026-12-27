@@ -36,7 +36,7 @@ AJ = Ajustes("desguace", {
     "palmares_reconocer_pct": 3, "palmares_reconocer_tope": 25, "palmares_reconocer_radio": 70, "palmares_reconocer_cada": 20, "palmares_reconocer_busqueda": 2,
 }, {
     "chatarra": ["autobus=1800"],
-    "oficiales": ["patrulla", "ambulancia", "bomberos", "furgon_asalto", "blindado"],
+    "oficiales": ["patrulla", "patrulla_moto", "patrulla_quad", "ambulancia", "bomberos", "furgon_asalto", "blindado"],
     # los modelos que piden los encargos de coche del desguace
     "modelos_encargo": ["sedan", "deportivo", "todoterreno", "furgoneta", "moto", "descapotable", "pickup", "utilitario", "buggy", "limusina"],
     "frases_oficial": [tr("Eso es un vehículo oficial: aquí no lo compra nadie, que se sabe de quién es y lo están buscando."),

@@ -797,8 +797,7 @@ def _a_objetos(clave, serie):
 
 
 def _a_dar_chaleco(p, t):
-    p.j.blindaje = 100.0
-    return tr("Te pones un chaleco nuevo: blindaje 100.")
+    return p.sis.proteccion.chaleco_nuevo()
 
 
 def _a_mochila_grande(p, t):
@@ -822,7 +821,7 @@ def _a_limpiar_robados(p, t):
 def _a_curar(p, t):
     j = p.j
     j.salud = float(j.salud_max)
-    j.blindaje = max(j.blindaje, 100.0)
+    p.sis.proteccion.como_nueva()
     j.foco = 100.0
     j.animo = max(float(j.animo), 80.0)
     p.aguante = 100.0
@@ -1167,7 +1166,7 @@ def _a_cambiar_lluvia(p, t):
 
 
 def _a_todas_las_propiedades(p, t):
-    nuevas = [l.id for l in p.lugares.values() if l.tipo in ("casa", "negocio") and l.id not in p.j.propiedades and not p.sv_dueno(l)]
+    nuevas = [l.id for l in p.lugares.values() if l.tipo in ("casa", "negocio") and l.id not in p.j.propiedades and not p.sv_dueno(l) and not p.sis.casa_hijos.ocupada(l)]
     if not nuevas:
         raise _NoSePuede(tr("Ya son tuyas todas las casas y negocios."))
     p.j.propiedades.extend(nuevas)

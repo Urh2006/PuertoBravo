@@ -87,6 +87,8 @@ def puestos(p):
         hay.append(({"tipo": "sede", "id": str(x.get("uid"))}, tr("la sede de tu banda en {b}").format(b=p.sis.sedes.nombre_barrio(x))))
     for bid in j.territorios:
         hay.append(({"tipo": "barrio", "id": bid}, _barrio_txt(p, bid)))
+    if j.mundo_vida.granja:
+        hay.append(({"tipo": "granja", "id": "granja"}, tr("el ganado de tu granja")))      # el perro pastor (ganaderia.py)
     return hay
 
 
@@ -106,6 +108,8 @@ def puesto_valido(p, pu):
         return any(str(x.get("uid")) == ident for x in p.sis.sedes.lista())
     if t == "barrio":
         return ident in p.j.territorios
+    if t == "granja":
+        return bool(p.j.mundo_vida.granja)
     return False
 
 
@@ -118,6 +122,8 @@ def puesto_txt(p, pu):
         return tr("la sede de tu banda en {b}").format(b=p.sis.sedes.nombre_barrio(x)) if x else tr("la sede de tu banda")
     if t == "barrio":
         return _barrio_txt(p, ident)
+    if t == "granja":
+        return tr("el ganado de tu granja")
     return tr("la protectora, a la espera de que le digas qué guardar")
 
 
@@ -236,6 +242,13 @@ def compa_a_guardar(p, puesto):
     if l is not None and H.es_vivienda(p, l.id):
         p.mandar_perro_a_casa(l, aqui=False)
         return ""
+    f = quitar_compa(p)
+    lista(p).append(f)
+    return a_guardar(p, f, puesto)
+
+
+def quitar_compa(p):
+    """El perro que va contigo deja de ir: se va de la calle y de tu ficha. Devuelve la suya."""
     f = ficha_compa(p)
     f.pop("_compa", None)
     d = p.perro()
@@ -243,10 +256,15 @@ def compa_a_guardar(p, puesto):
         p.personas.remove(d)
         if p.objetivo is d:
             p.objetivo = None
-    lista(p).append(f)
-    texto = a_guardar(p, f, puesto)
     _soltar_compa(p)
-    return texto
+    return f
+
+
+def poner_compa(p, f):
+    """Ese perro pasa a ir contigo, y llega a tu lado."""
+    _cargar_compa(p, f)
+    d = p.crear_perro()
+    p.son("ladrido", xy=(d.x, d.y), ref=4, maxd=40)
 
 
 def _soltar_compa(p):
@@ -285,9 +303,7 @@ def llevar_contigo(p, f):
             p.personas.remove(d)
         lista(p).append(compa)
         texto = H.frase("frases_guarda", _sexo(compa), animal=compa["nombre"], sitio=puesto_txt(p, compa["puesto"])) + " "
-    _cargar_compa(p, f)
-    d = p.crear_perro()
-    p.son("ladrido", xy=(d.x, d.y), ref=4, maxd=40)
+    poner_compa(p, f)
     return texto + tr("{n} llega corriendo y se pone a tu lado.").format(n=f["nombre"])
 
 

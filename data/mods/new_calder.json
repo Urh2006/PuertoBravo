@@ -4928,7 +4928,8 @@
    "valor": 900,
    "precio": 6200,
    "epoca": 1929,
-   "desc": "Una berlina negra de cuatro puertas con estribos, faros redondos y una bocina que suena a pato. El coche de todo el mundo en 1929."
+   "desc": "Una berlina negra de cuatro puertas con estribos, faros redondos y una bocina que suena a pato. El coche de todo el mundo en 1929.",
+   "aspecto": "Alta y cuadrada, con cuatro puertas, estribos a los lados, guardabarros curvos y faros redondos sueltos, como dos ojos. Es negra de arriba abajo, con las ruedas de radios de madera y el parabrisas vertical."
   },
   {
    "id": "nc_reparto",
@@ -4943,7 +4944,8 @@
    "precio": 4800,
    "trabajo": "paqueteria",
    "epoca": 1929,
-   "desc": "Una camioneta blanca con botellas que tintinean. Lleva leche por la mañana y otra cosa por la noche. Con la tecla J haces el reparto."
+   "desc": "Una camioneta blanca con botellas que tintinean. Lleva leche por la mañana y otra cosa por la noche. Con la tecla J haces el reparto.",
+   "aspecto": "Una camioneta estrecha y alta, blanca, con la caja de madera y un nombre de lechería en letras azules. Lleva el morro negro, faros redondos y cajas de botellas a la vista."
   },
   {
    "id": "nc_hielo",
@@ -4959,7 +4961,8 @@
    "claxon": "claxon_camion",
    "trabajo": "camion",
    "epoca": 1929,
-   "desc": "Un camión con caja aislada y barras de hielo envueltas en arpillera. Debajo del hielo cabe un cargamento entero. Con la tecla J haces transportes."
+   "desc": "Un camión con caja aislada y barras de hielo envueltas en arpillera. Debajo del hielo cabe un cargamento entero. Con la tecla J haces transportes.",
+   "aspecto": "Un camión de cabina abierta, sin puertas, con una caja gruesa de madera forrada por dentro. Es verde oscuro, con letras amarillas y un reguero de agua que cae siempre por detrás."
   },
   {
    "id": "nc_limusina",
@@ -4973,7 +4976,8 @@
    "valor": 5200,
    "precio": 48000,
    "epoca": 1929,
-   "desc": "Una limusina larga y blindada en secreto, con cristales gruesos y asientos de cuero. El coche de los jefes."
+   "desc": "Una limusina larga y blindada en secreto, con cristales gruesos y asientos de cuero. El coche de los jefes.",
+   "aspecto": "Larguísima, negra y granate, con dos ruedas de repuesto en los guardabarros, faros como platos y estribos anchos. Los cristales, gruesos, dan un tono verdoso, y el tapón del morro es un halcón cromado."
   },
   {
    "id": "nc_sidecar",
@@ -4988,7 +4992,8 @@
    "precio": 3600,
    "trabajo": "paqueteria",
    "epoca": 1929,
-   "desc": "Una motocicleta verde con sidecar, gafas de piloto y un claxon de pera. Rápida por los callejones."
+   "desc": "Una motocicleta verde con sidecar, gafas de piloto y un claxon de pera. Rápida por los callejones.",
+   "aspecto": "Una motocicleta verde de cuadro alto y asiento de muelles, con un cochecito de una rueda pegado al costado, en punta como un zapato. Lleva un faro grande, correas de cuero y una bocina de pera."
   }
  ],
  "carreras": [

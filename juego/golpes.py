@@ -152,7 +152,9 @@ class Golpes:
         if not nombre:
             nombre = random.choice(G.nombres(genero))
         nombre = G.con_apellido(nombre, usados=usados)          # con apellido, para no confundir a dos que se llaman igual
-        return {"id": max([int(f.get("id", 0)) for f in j.banda_gente if isinstance(f, dict)] or [0]) + 1, "n": nombre, "g": genero,
+        # quien sigue en tu Vida social, aunque la banda ya no exista, conserva su número: nadie nuevo puede quedarse con el suyo
+        suyos = [int(k[6:]) for k in (j.relaciones or {}) if str(k).startswith("banda_") and str(k)[6:].isdigit()]
+        return {"id": max([int(f.get("id", 0)) for f in j.banda_gente if isinstance(f, dict)] + suyos + [0]) + 1, "n": nombre, "g": genero,
                 "punteria": random.randint(a, b), "conduccion": random.randint(a, b),
                 "nervios": int(nervios) if nervios is not None else random.randint(a, b),
                 "lealtad": int(lealtad) if lealtad is not None else random.randint(max(a, 40), max(b, 60)), "exp": 0, "baja": 0, "alta": self.dia,
@@ -553,7 +555,8 @@ class Golpes:
             else:
                 retraso = AJ("vigilante_retraso") * (0.5 + 0.75 * self.aptitud(r["ficha"], r["papel"]["atributo"]))
                 self._golpe_radio(r, "radio_vigilante_alarma", segundos=int(round(retraso)))
-        g["llegan"] = self.t + retraso + g.get("rec_seg", 0.0)      # el plan de entrada del reconocimiento retrasa a la policía (1.8.3)
+        retraso += g.get("rec_seg", 0.0)                         # el plan de entrada del reconocimiento retrasa a la policía (reconocimiento.py)
+        g["llegan"] = self.t + self.sis.alarma_golpes.golpe(g, retraso, antes)      # y con la opción, lo limpio que haya sido el trabajo (alarma_golpes.py)
         if antes:
             self.son("alarma", vol=0.4)
 
@@ -562,6 +565,8 @@ class Golpes:
         if g["llegado"]:
             return
         g["llegado"] = True
+        if g.get("nadie"):                                       # redondo: nadie ha llamado (alarma_golpes.py)
+            return
         r = self._golpe_de("vigilante")
         if r and g["fallos"].get("vigilante") != "dormido":
             self._golpe_radio(r, "radio_vigilante_llegan")

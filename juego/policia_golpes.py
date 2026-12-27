@@ -186,7 +186,7 @@ class PoliciaGolpes:
         pd = getattr(self, "_pd", None)
         if pd is None and self._pd_mision_golpe():
             pd = self._pd_empezar(self.lug(self.mision["def"].get("lugar")))
-        if pd is not None and not self._pd_mision_golpe() and self.j.puntos_busqueda <= 0 and self.j.estrellas == 0:
+        if pd is not None and not self._pd_mision_golpe() and self.j.puntos_busqueda <= 0 and self.j.estrellas == 0 and not self.sis.alarma_golpes.esperando():
             self._pd = pd = None
         return pd
 
@@ -672,7 +672,7 @@ class PoliciaGolpes:
         for ident in quitadas:
             del j.armas[ident]
         if not conserva:
-            j.blindaje = 0.0
+            self.sis.proteccion.perder()
         j.arma = "punos"
         veh_txt = "" if conserva else self._pd_requisar_vehiculo(v)
         a_salvo = conserva or self.oculto_esconde()

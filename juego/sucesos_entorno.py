@@ -16,6 +16,13 @@
   Las opciones tienen la forma de las situaciones de la calle (honrado.py, hon_buena_resolver): requisitos, riesgo, lo
   que pasa si sale mal, dinero, prestigio, fama, ánimo y salud; y además «llevar» (adónde) y «pide_arma».
 
+El animal extraviado está también en el radar y en los objetos que te rodean. Su sonido se va espaciando si no te acercas
+(opción «Lo que se oyen los animales extraviados»).
+
+Las situaciones de la calle pueden pedir lo mismo: con «llevar» en una opción (un móvil o una cartera que alguien ha
+perdido), el GPS te lleva hasta quien lo perdió, y al llegar se resuelve en persona (decidir_buena; opción «Devolver lo que
+encuentras»).
+
 Opciones (La calle: gente, policía y bandas): «Cada suceso callejero, solo donde tiene sentido» (sí o no) y «Sucesos del
 campo» y «Sucesos del mar» (nunca, pocos, normales o muchos). Solo sin conexión: en un servidor en línea no salen los
 sucesos del campo ni del mar, porque el dinero lo arbitra el servidor. Subsistema p.sis.sucesos_entorno; lo que pasa
@@ -24,7 +31,11 @@ ahora va en p.evento, como los demás sucesos callejeros (extras2.py).
 import math
 import random
 
+from types import SimpleNamespace
+
+from . import charla
 from .ajustes import Ajustes
+from .entidades import Objeto
 from .formato import euros
 from .i18n import tr
 from .menus import Menu, Opcion
@@ -34,12 +45,14 @@ AJ = Ajustes("ajuste_sucesos_entorno", {
     "radio_lugar": 45, "radio_coger": 4, "radio_entrega": 12, "radio_llegar": 10, "radio_llegar_mar": 25,
     "animal_min": 25, "animal_max": 60, "animal_vel": 0.35, "son_cada": 5, "son_lejos": 220, "sigue_cada": 8,
     "variacion": 20, "pocos": 0.5, "muchos": 1.8,
+    "son_cerca": 35, "son_crece": 0.6, "son_max": 8, "devolver_segundos": 900, "conocer_pct": 35,
 }, {
     "entornos_calle": ["ciudad", "pueblo", "rural"],
     "entornos_buenas": ["ciudad", "pueblo", "rural", "isla"],
     "entornos_animal": ["rural", "campo", "granja"],
     "entornos_auxilio": ["mar"],
     "tipos_dueno": ["casa", "negocio", "proveedor", "hotel", "monumento", "taberna", "tienda"],
+    "tipos_dueno_perdido": ["casa", "hotel", "negocio", "tienda", "comida", "ropa", "monumento"],
     "tipos_autoridades": ["comisaria", "ayuntamiento"],
     "tipos_puerto": ["muelle", "embarcadero"],
     "tipos_hospital": ["hospital"],
@@ -48,6 +61,10 @@ AJ = Ajustes("ajuste_sucesos_entorno", {
     "frases_coger": [tr("Le pasas una cuerda por el cuello a {animal}. Se deja llevar.")],
     "frases_bajate": [tr("Para coger a {animal}, bájate del vehículo.")],
     "frases_dueno": [tr("Preguntando por ahí das con quien es: {dueno}, junto a {lugar}. Te guío hasta allí.")],
+    "frases_radar": [tr("Sale en el radar, entre los objetos.")],
+    "frases_dueno_perdido": [tr("Es de {dueno}, que está cerca de {lugar}. Te guío hasta allí para que se lo des en mano.")],
+    "frases_conocer": [tr("{dueno} te da su número: «Para lo que necesites». Lo tienes en el móvil, entre tus conocidos.")],
+    "frases_devolver_tarde": [tr("Se te ha hecho tarde para devolverlo. Lo dejas en la comisaría y se encargan ellos.")],
     "frases_llevar": [tr("Te guío hasta {lugar}.")],
     "frases_sin_destino": [tr("Desde aquí no hay adónde llevarlo. Elige otra cosa.")],
     "frases_escapa": [tr("Se te ha hecho tarde: {animal} se asusta, se suelta y se pierde campo a través.")],
@@ -56,9 +73,10 @@ AJ = Ajustes("ajuste_sucesos_entorno", {
     "frases_llegas": [tr("Ya estás. Decide qué haces.")],
     "frases_cobras": [tr("Te llevas {euros}.")],
     "frases_servidor": [tr("En un servidor en línea no salen los sucesos del campo ni del mar: el dinero lo arbitra el servidor.")],
-}, cero=("variacion", "son_lejos"))
+}, cero=("variacion", "son_lejos", "son_crece", "conocer_pct"))
 
 CLASES = ("animal", "auxilio")
+ANIMAL = "animal_suelto"  # el tipo del objeto con el que un animal extraviado sale en el radar
 ENTORNOS = []          # los entornos de los datos, en su orden
 
 
@@ -156,6 +174,8 @@ class SucesosEntorno(Subsistema):
         fam = familia(s)
         if fam != "calle" and (not self.sin_conexion() or self.grado(fam) <= 0):
             return False
+        if s.get("en_lugar") and not self.p.sis.asaltos.vale(s):
+            return False                                         # el asalto a una casa o a un comercio: con uno cerca (asaltos.py)
         if fam == "calle" and self.cfg("sucesos_entorno", True) is False:
             return getattr(self.p.mundo, "tipo", "") not in ("mar", "isla")        # sin la opción, como siempre: en tierra, en cualquier sitio
         return self.aqui() in entornos_de(s)
@@ -167,7 +187,7 @@ class SucesosEntorno(Subsistema):
         return self.aqui() in entornos_de(b, buena=True)
 
     def peso(self, s):
-        return self.grado(familia(s))
+        return self.p.sis.asaltos.peso() if s.get("en_lugar") else self.grado(familia(s))
 
     def saltar(self, s):
         """Con «pocos», a veces no sale aunque le toque."""
@@ -185,6 +205,9 @@ class SucesosEntorno(Subsistema):
             centro = pos
             ev = {"tipo": s.get("id", "animal"), "clase": "animal", "t": float(s.get("duracion", 420)), "suceso": s,
                   "fase": "buscar", "xy": pos, "t_son": 0.0, "personas": []}
+            o = Objeto(ANIMAL, str(s.get("nombre") or tr("Un animal extraviado")), pos[0], pos[1], sonido=None)      # para el radar: su sonido lo lleva paso()
+            ev["objeto"] = o
+            p.objetos.append(o)
         else:
             pos = self._punto_lejos(s)
             if pos is None:
@@ -204,7 +227,7 @@ class SucesosEntorno(Subsistema):
         p.sis.sucesos_volante.al_suceso(s.get("clase"))         # y en un vehículo, el piloto se para o frenas (sucesos_volante.py)
         x, y = centro
         aviso = str(s.get("aviso") or s.get("nombre") or "")
-        p.decir(aviso.replace("{situar}", p.situar(x, y, str(s.get("situar") or tr("Está")))))
+        p.decir(aviso.replace("{situar}", p.situar(x, y, str(s.get("situar") or tr("Está")))) + (" " + AJ.frase("frases_radar") if ev["clase"] == "animal" else ""))
         return True
 
     def _punto_lejos(self, s):
@@ -231,7 +254,7 @@ class SucesosEntorno(Subsistema):
         p = self.p
         s = ev.get("suceso") or {}
         if ev["t"] <= 0 and ev.get("fase") != "elegir":
-            texto = AJ.frase("frases_escapa", animal=self._animal(s)) if ev["clase"] == "animal" and ev.get("fase") == "llevar" else str(s.get("pierdes") or "")
+            texto = AJ.frase("frases_devolver_tarde") if ev.get("perdido") else AJ.frase("frases_escapa", animal=self._animal(s)) if ev["clase"] == "animal" and ev.get("fase") == "llevar" else str(s.get("pierdes") or "")
             self.terminar(ev, texto or tr("Ya no hay nada que hacer: el suceso ha terminado."))
             return
         x, y = p.pos()
@@ -240,10 +263,12 @@ class SucesosEntorno(Subsistema):
         if fase == "buscar":
             self._mover_animal(ev, dt)
             ax, ay = ev["xy"]
-            if ev["t_son"] <= 0:
-                ev["t_son"] = AJ("son_cada") * random.uniform(0.7, 1.3)
+            if ev.get("objeto") is not None:
+                ev["objeto"].x, ev["objeto"].y = ax, ay
+            d = math.hypot(ax - x, ay - y)
+            if ev["t_son"] <= 0 and self._se_oye(ev, AJ("son_cada"), d):
                 p.son(str(s.get("sonido_animal") or "vaca"), xy=(ax, ay), maxd=AJ("son_lejos"))
-            if math.hypot(ax - x, ay - y) <= AJ("radio_coger"):
+            if d <= AJ("radio_coger"):
                 if p.j.veh is not None:
                     if not ev.get("avisado"):
                         ev["avisado"] = True
@@ -265,14 +290,37 @@ class SucesosEntorno(Subsistema):
                 else:
                     self.auto(ev)
         elif fase == "llevar":
-            if ev["clase"] == "animal" and ev["t_son"] <= 0:
-                ev["t_son"] = AJ("sigue_cada") * random.uniform(0.7, 1.3)
+            if ev["clase"] == "animal" and ev["t_son"] <= 0 and self._se_oye(ev, AJ("sigue_cada")):
                 p.son(str(s.get("sonido_animal") or "vaca"), xy=(x - 1.5, y - 1.5), vol=0.6)
             l = ev.get("destino")
             radio = AJ("radio_llegar_mar") if p.mundo.tipo == "mar" else AJ("radio_entrega")
             if l is not None and math.hypot(l.x - x, l.y - y) <= radio:
                 self._quitar_gps(ev)
                 self.resolver(ev, ev.get("opcion") or {})
+
+    def _se_oye(self, ev, cada, metros=None):
+        """¿Suena ahora el animal? Pone en hora la siguiente vez: si lo tienes cerca, seguido, para dar con él; si no, cada vez
+        más de tarde en tarde, hasta un tope. Con «solo_cerca», lejos no suena; con «seguido», siempre al mismo ritmo."""
+        modo = self.cfg("animales_sueltos", "espaciado")
+        cerca = metros is not None and metros <= AJ("son_cerca")
+        veces = 0 if cerca or modo == "seguido" else ev.get("sones", 0)
+        ev["t_son"] = cada * min(max(1.0, AJ("son_max")), 1.0 + veces * AJ("son_crece")) * random.uniform(0.7, 1.3)
+        ev["sones"] = 0 if cerca else ev.get("sones", 0) + 1
+        return cerca or modo != "solo_cerca"
+
+    def coger(self):
+        """Intro con el animal extraviado al lado: lo mismo que acercarte."""
+        ev = self.p.evento
+        if ev and ev.get("clase") == "animal" and ev.get("fase") == "buscar":
+            p, s = self.p, ev.get("suceso") or {}
+            if p.j.veh is None:
+                p.decir(str(s.get("al_coger") or AJ.frase("frases_coger", animal=self._animal(s))), True)
+                self.elegir(ev)
+
+    def _quitar_objeto(self, ev):
+        o = ev.pop("objeto", None)
+        if o is not None and o in self.p.objetos:
+            self.p.objetos.remove(o)
 
     def _mover_animal(self, ev, dt):
         """El animal no se está quieto: da unos pasos de aquí para allá, sin meterse en una pared ni salir del mapa."""
@@ -296,6 +344,7 @@ class SucesosEntorno(Subsistema):
         p, app = self.p, self.p.app
         s = ev.get("suceso") or {}
         ev["fase"] = "elegir"
+        self._quitar_objeto(ev)                                  # ya lo tienes: no sale más en el radar
 
         def tomar(o):
             def f():
@@ -339,6 +388,9 @@ class SucesosEntorno(Subsistema):
             self.resolver(ev, o)
             return
         l, dueno = self.destino(llevar)
+        if ev.get("perdido") and l is not None:
+            ficha = charla.ficha(SimpleNamespace())
+            dueno, ev["ficha"] = ficha["nombre"] + " " + ficha["apellido"], ficha
         if l is None:
             p.app.son("error")
             p.decir(AJ.frase("frases_sin_destino"), True)
@@ -347,7 +399,7 @@ class SucesosEntorno(Subsistema):
         ev.update(fase="llevar", destino=l, dueno=dueno, opcion=o, t_son=0.0)
         ev["gps"] = p.fijar_gps(l.x, l.y, l.nombre, radio=AJ("radio_entrega"), callar=True, desvio=True)
         if dueno:
-            p.decir(AJ.frase("frases_dueno", dueno=dueno, lugar=l.nombre), True)
+            p.decir(AJ.frase("frases_dueno_perdido" if ev.get("perdido") else "frases_dueno", dueno=dueno, lugar=l.nombre), True)
         else:
             p.decir(AJ.frase("frases_llevar", lugar=l.nombre), True)
 
@@ -360,10 +412,35 @@ class SucesosEntorno(Subsistema):
         sitios = [l for l in p.mundo.lugares.values() if l.tipo in tipos]
         if not sitios:
             return None, None
-        if llevar == "dueno":
+        if llevar.startswith("dueno"):
             lejos = [l for l in sitios if math.hypot(l.x - x, l.y - y) > 30] or sitios
             return random.choice(lejos), random.choice(AJ.lista("duenos") or [tr("su dueño")])
         return min(sitios, key=lambda l: math.hypot(l.x - x, l.y - y)), None
+
+    def decidir_buena(self, b, o):
+        """Lo elegido en una situación de la calle (honrado.hon_buena). Si hay que devolver algo en persona («llevar»), el GPS te
+        lleva y se resuelve al llegar; si no, o con la opción en «en el momento», ahí mismo."""
+        p = self.p
+        if not o.get("llevar") or self.cfg("devolver_perdido", "en_persona") != "en_persona" or not self.sin_conexion() or p.evento \
+                or self.destino(str(o["llevar"]))[0] is None:
+            return p.hon_buena_resolver(b, o)
+        o = {k: v for k, v in o.items() if k != "horas"}         # el rato es lo que tardes en llegar
+        for k in ("dice", "dinero"):
+            if o.get("persona_" + k):
+                o[k] = o["persona_" + k]
+        ev = p.evento = {"tipo": str(b.get("id") or "perdido"), "clase": "auxilio", "t": AJ("devolver_segundos"), "suceso": b, "fase": "decidido",
+                         "xy": p.pos(), "t_son": 0.0, "personas": [], "perdido": True}
+        return self.tomar(ev, o)
+
+    def _conocer(self, ev):
+        """A veces, quien recupera lo suyo te da su número: uno más entre tus conocidos."""
+        p, f = self.p, ev.get("ficha")
+        if not f or random.random() * 100 >= AJ("conocer_pct"):
+            return
+        p.j.conocidos.append({"nombre": f["nombre"], "genero": f["genero"], "edad": f["edad"], "oficio": f["oficio"], "caracter": f["caracter"],
+                              "mapa": p.mundo.id, "dia": p.dia, "ultimo": 0})
+        del p.j.conocidos[:-30]
+        p.decir(AJ.frase("frases_conocer", dueno=f["nombre"]))
 
     def auto(self, ev):
         """Sin opciones: se resuelve solo al llegar, o hay que llevarlos a puerto (a_puerto)."""
@@ -390,6 +467,8 @@ class SucesosEntorno(Subsistema):
         antes = p.j.dinero
         p.hon_buena_resolver(s, o)
         ganado = p.j.dinero - antes
+        if ev.get("perdido"):
+            self._conocer(ev)
         if ganado > 0:
             p.decir(AJ.frase("frases_cobras", euros=euros(ganado)))
         p.j.stats["sucesos_entorno"] = p.j.stats.get("sucesos_entorno", 0) + 1
@@ -454,4 +533,13 @@ def opciones(si_no, lista_p, D):
                    "carga. El GPS te lleva a la zona y lo que pasa suena allí mismo. Con normales, que es lo de serie, lo de los datos; con pocos, la mitad; con muchos, "
                    "más a menudo; con nunca, no salen. Solo sin conexión: en un servidor en línea no salen, porque el dinero lo arbitra el servidor."),
                 depende=D("sucesos")),
+        lista_p("animales_sueltos", tr("Lo que se oyen los animales extraviados"),
+                {"espaciado": tr("cada vez menos si no te acercas"), "solo_cerca": tr("solo de cerca"), "seguido": tr("siempre igual")},
+                tr("En los sucesos del campo, un animal extraviado se oye por la zona y sale en el radar, entre los objetos. Con cada vez menos si no te acercas, que es lo de serie, su sonido "
+                   "se va espaciando mientras no vayas a por él, y de cerca vuelve a sonar seguido para que lo encuentres. Con solo de cerca, únicamente suena cuando lo tienes al lado. Con "
+                   "siempre igual, no para hasta que lo coges o se acaba el tiempo."), depende=D("sucesos_campo", cuando=lambda c: c["sucesos_campo"] != "nunca")),
+        lista_p("devolver_perdido", tr("Devolver lo que encuentras"), {"en_persona": tr("en persona, con el GPS"), "al_momento": tr("en el momento")},
+                tr("Cuando te cruzas con un móvil o una cartera que alguien ha perdido y eliges devolverlo. Con en persona, que es lo de serie, el GPS te lleva hasta quien lo ha perdido y se lo "
+                   "das en mano: te lo agradece, a veces con una propina, y puede acabar entre tus conocidos. Con en el momento, se cuenta en una frase y pasa un rato, sin ir a ningún sitio. "
+                   "Solo sin conexión."), depende=D("sucesos")),
     ]

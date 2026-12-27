@@ -18,12 +18,12 @@ import datetime
 import json
 import os
 
-from . import accesibilidad, opciones_serie, rutas
+from . import accesibilidad, opciones_serie, perfil_juego, rutas
 from .config import PRIVADAS      # lo que no es una preferencia: no sale en «Lo que has cambiado», ni se exporta ni se importa
 from .menus import Menu, Opcion
 from . import registro
 
-PASOS = 5
+PASOS = 6
 CARPETA = "mis_opciones"
 
 
@@ -281,14 +281,29 @@ class Asistente:
                            ayuda=tr("El de todo el juego. Las flechas izquierda y derecha lo bajan y lo suben; suena una muestra.")),
                     Opcion(lambda: tr("Volumen de las señales de orientación: {n} por ciento").format(n=int(cfg["vol_senales"] * 100)), ajuste=aj("vol_senales", "baliza"),
                            ayuda=tr("La baliza del GPS, el radar, los tonos de puntería y los sonidos de los lugares.")),
-                    self._seguir(self.paso_perfil), self._salir_op()]
+                    self._seguir(self.paso_juego), self._salir_op()]
         self._abrir(MenuPaso(self, self._titulo(4, tr("el volumen")), ops, intro=tr("Cambia cada volumen con las flechas izquierda y derecha")))
 
-    # ------------------------------------------------------------------ 5: el perfil de ayudas
+    # ------------------------------------------------------------------ 5: cómo quieres jugar
+    def paso_juego(self):
+        def poner(ident):
+            def f():
+                self.cfg["perfil_juego"] = ident
+                self.cfg.guardar()
+                self.app.son("menu_ok")
+                self.paso_perfil()
+            return f
+        puesto = self.cfg["perfil_juego"]
+        ops = [Opcion(pf["nombre"][:1].upper() + pf["nombre"][1:] + (tr(", es lo que tienes ahora") if ident == puesto else ""), poner(ident), ayuda=pf["desc"])
+               for ident, pf in perfil_juego.PERFILES.items()] + [self._salir_op()]
+        self._abrir(MenuPaso(self, self._titulo(5, tr("cómo quieres jugar")), ops,
+                             intro=tr("Elige qué quieres en tu partida. F1 dice qué enciende y qué apaga cada uno. Se cambia cuando quieras en Opciones")))
+
+    # ------------------------------------------------------------------ 6: el perfil de ayudas
     def paso_perfil(self):
         ops = [Opcion(pf["nombre"], self._poner(pf), ayuda=str(pf.get("descripcion", ""))) for pf in accesibilidad.PERFILES]
         ops += [Opcion(tr("Dejar las ayudas como están"), self.fin, ayuda=tr("No toca ninguna opción de ayudas.")), self._salir_op()]
-        self._abrir(MenuPaso(self, self._titulo(5, tr("las ayudas")), ops,
+        self._abrir(MenuPaso(self, self._titulo(6, tr("las ayudas")), ops,
                              intro=tr("Elige cuántas ayudas quieres para empezar. F1 dice qué pone cada perfil. Luego todo se retoca a mano en Opciones")))
 
     def _poner(self, pf):
@@ -345,15 +360,15 @@ def menu_perfiles(app):
 NOMBRES_SUELTOS = {
     "teclas": tr("Teclas cambiadas"), "vol_sonidos": tr("Volumen de cada sonido"), "piloto_estilo": tr("Cómo conduce el piloto del GPS"),
     "voces_idioma": tr("Idioma de las voces grabadas"), "pack_sonidos": tr("Pack de sonidos"), "adultos": tr("Contenido para mayores de 18 años"),
-    "sucesos_apagados": tr("Sucesos callejeros que no salen"), "ia_activa": tr("Modo IA al hablar con la gente"), "ia_acciones": tr("Acciones del modo IA"), "ia_local_arranque": tr("El modelo local al abrir el juego"),
-    "mando_vibracion": tr("Vibración del mando"), "mando_textos": tr("Decir los botones del mando"), "mando_nombres": tr("Nombres de los botones del mando"), "vibracion_fuerza": tr("Fuerza de la vibración del mando"),
+    "sucesos_apagados": tr("Sucesos callejeros que no salen"), "nombres_lista": tr("Tus nombres para los peatones"), "ia_activa": tr("Modo IA al hablar con la gente"), "ia_acciones": tr("Acciones del modo IA"), "ia_local_arranque": tr("El modelo local al abrir el juego"),
+    "mando_vibracion": tr("Vibración del mando"), "mando_textos": tr("Decir los botones del mando"), "mando_ps_completo": tr("Mando de PlayStation sin cable, con todos sus botones"), "mando_nombres": tr("Nombres de los botones del mando"), "vibracion_fuerza": tr("Fuerza de la vibración del mando"),
     "teclas_menus": tr("Las teclas cambiadas valen también en los menús"), "act_auto": tr("Buscar una versión nueva al arrancar"),
     "comp_auto": tr("Buscar componentes nuevos al arrancar"), "act_fuente": tr("De dónde se actualiza"), "act_instalar_solo": tr("Instalar las versiones nuevas sin preguntar"), "act_musica_radio": tr("Al actualizar, la música y la radio"),
     "comp_instalar_solo": tr("Instalar los componentes nuevos sin preguntar"), "informe_tras_fallo": tr("Tras un cierre inesperado, ofrecer el informe del fallo"),
     "entrada_compatible": tr("Modo compatible del teclado y el mando"),
     "red_upnp": tr("Abrir el puerto del router al abrir tu partida"), "radio_pausa": tr("La canción de la radio se queda en pausa"),
     "motor_sonido": tr("Motor de sonido"), "sonido_marchas": tr("Cómo suena el motor al acelerar"), "sonido_holgado": tr("Búfer de sonido más grande"),
-    "horarios": tr("Horarios"), "act_al_reabrir": tr("Al reabrirse tras actualizar, el juego"),
+    "horarios": tr("Horarios"), "act_al_reabrir": tr("Al reabrirse tras actualizar, el juego"), "act_descarga": tr("Al actualizar, descargar"),
 }
 # Las de «Lo que juegas en línea, a tu medida» abren su propio menú: el recorrido de Opciones no las ve (issue 154).
 from . import contenido as _contenido
@@ -582,7 +597,19 @@ def leer_archivo(ruta):
     if not isinstance(d, dict):
         return None
     ops = d.get("opciones") if "puerto_bravo_opciones" in d else d
-    return ops if isinstance(ops, dict) else None
+    if not isinstance(ops, dict):
+        return None
+    if ops.get("act_fuente") == "servidor" and _de_antes_de_la_189(d.get("version")):
+        ops = {k: v for k, v in ops.items() if k != "act_fuente"}      # era lo de serie: no quita GitHub (config._revisar_fuente)
+    return ops
+
+
+def _de_antes_de_la_189(version):
+    from . import actualizador
+    try:
+        return actualizador.clave_version(str(version or "0")) < actualizador.clave_version("1.8.9")
+    except ValueError:
+        return True
 
 
 def importar(cfg, opciones):

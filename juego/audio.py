@@ -17,6 +17,7 @@ import time
 
 import numpy as np
 from . import registro
+from .catalogo_sonidos import SIN_SITIO
 
 SR = 44100
 ITD_MAX = 28.0      # muestras de retardo máximo entre oídos
@@ -61,6 +62,10 @@ class Canal:
         self.rate_obj = 1.0
         self.bucle = False
         self.vol = 1.0
+        self.fundido = 1.0      # cuánto lleva del fundido, de 0 a 1: multiplica al volumen
+        self.fundido_a = 1.0
+        self.fundido_ritmo = 0.0   # por segundo; 0, ningún fundido en marcha
+        self.fundido_para = False  # al llegar a cero, el canal se para solo
         self.cat = "efectos"
         self.xy = None          # posición en el mundo o None si es 2D
         self.pan = 0.0
@@ -107,6 +112,23 @@ class Canal:
 
     def parar(self):
         self.parando = True
+
+    def fundir(self, segundos, hacia=1.0, parar=False):
+        """Lleva el sonido poco a poco a oírse entero (1) o nada (0), por encima de su volumen. Con parar, al llegar se para."""
+        self.fundido_a, self.fundido_para = float(hacia), parar
+        self.fundido_ritmo = 1.0 / max(0.001, segundos)
+        if segundos <= 0:
+            self.avanzar_fundido(1.0)
+
+    def avanzar_fundido(self, dt):
+        if not self.fundido_ritmo:
+            return
+        paso = self.fundido_ritmo * dt
+        self.fundido = min(self.fundido_a, self.fundido + paso) if self.fundido < self.fundido_a else max(self.fundido_a, self.fundido - paso)
+        if self.fundido == self.fundido_a:
+            self.fundido_ritmo = 0.0
+            if self.fundido_para:
+                self.parar()
 
     @property
     def activo(self):
@@ -332,7 +354,8 @@ class Mezclador:
         return c
 
     def sonar(self, nombre, vol=1.0, tono=1.0, bucle=False, xy=None, pan=0.0,
-              ref=5.0, maxd=70.0, cat="efectos", toma=None, reflejo=False):
+              ref=5.0, maxd=70.0, cat="efectos", toma=None, reflejo=False, entrada=0.0):
+        """Hace sonar un sonido y devuelve su canal. Con `entrada`, sube desde el silencio en esos segundos."""
         if nombre.removesuffix("_interior").removesuffix("_lejos") in SONIDOS_MUSICALES:
             cat = "musica"                                       # con la música a cero, la del local también calla
         c = Canal()
@@ -344,7 +367,7 @@ class Mezclador:
             opciones = self.tomas[nombre]
             muestra = self._azar_tomas.choice([k for k in opciones if k != self.ultima_toma.get(nombre)])
             self.ultima_toma[nombre] = muestra
-        if cat == "interfaz" and xy is None and not pan and isinstance(muestra, str) and muestra + "@estereo" in self.sonidos:
+        if xy is None and not pan and isinstance(muestra, str) and (cat == "interfaz" or muestra in SIN_SITIO) and muestra + "@estereo" in self.sonidos:
             muestra += "@estereo"                                # un aviso sin sitio, en estéreo como su archivo (issue 207, packs.py)
         c.muestra = muestra
         d = self.datos_tomas[muestra] if isinstance(muestra, tuple) else self.sonidos.get(muestra)
@@ -409,6 +432,9 @@ class Mezclador:
         c.pan = pan
         c.ref = ref
         c.maxd = maxd
+        if entrada > 0:
+            c.fundido = 0.0
+            c.fundir(entrada)
         self._calcular(c)
         c.gl, c.gr, c.dl, c.dr, c.muf = c.gl_obj, c.gr_obj, c.dl_obj, c.dr_obj, c.muf_obj
         if bucle:
@@ -465,7 +491,7 @@ class Mezclador:
             c.aparente, c.transmision, c.sombra = None, 1., 0.
             c.desvio, c.t_oclusion = (0., 0.), None
             c.revision = -1
-        g = c.transmision
+        g = c.transmision * math.sin(c.fundido * math.pi / 2.0)      # así, al cruzarse dos fondos, no hay un bache en medio
         g *= self.vol_grupos.get(c.grupo, 1.)
         if c.grupo == "ambiente" and c.cat == "interfaz":
             g *= self.vols["ambiente"] * self.duck
@@ -555,12 +581,19 @@ class Mezclador:
         """¿Este sonido no se oye ahora (lejos, o con su volumen a cero)? Lo dice su último cálculo de volumen."""
         return max(c.gl_obj, c.gr_obj) < 1e-4
 
-    def actualizar(self):
+    def avanzar_fundidos(self, lista, dt):
+        """Lo que sube o baja poco a poco. Lo que está en pausa espera: al volver al juego sigue por donde iba."""
+        for c in lista:
+            if not self.pausar_canal(c):
+                c.avanzar_fundido(min(dt, 0.25))
+
+    def actualizar(self, dt=1 / 60):
         """Recalcula la posición relativa de todos los sonidos. Una vez por fotograma."""
         self.vigilar()
         with self._lock:
             self.canales = [c for c in self.canales if not c.fin]
             lista = list(self.canales)
+        self.avanzar_fundidos(lista, dt)
         voz_grabada = any(c.nombre == "_voz_escena" and c.activo for c in lista)
         objetivo = .45 if self.atenuar and (voz_grabada or time.time() < self.duck_hasta) else 1.
         self.duck += (objetivo - self.duck) * (0.35 if objetivo < self.duck else 0.08)      # baja rápido y vuelve despacio

@@ -784,7 +784,7 @@ def test_sin_combustible_en_plena_travesia(robot, datos_de_serie):
     assert "Sin motor, el aparato baja solo" in robot.dicho()
     _volar_hasta_el_final(robot, c)
     # acabas en las afueras de la localidad más cercana, con el aparato hecho polvo y tú tocado
-    assert p.mundo.id in ("villaseca", "puerto_bravo") and j.veh is v and v.fase == "tierra" and v.queroseno == 0
+    assert p.mundo.id in ("villaseca", "tierra_mansa", "puerto_bravo") and j.veh is v and v.fase == "tierra" and v.queroseno == 0
     pct = 100 * (1 - v.salud / v.salud_max)
     assert AJ("caida_min") - 0.01 <= pct <= AJ("caida_max") + 0.01 and j.salud < salud and j.stats["aterrizajes_forzosos"] == 1
     assert any(f in _desde(robot, n) for f in AJ.lista("frases_caida")) and p.mundo.transitable(v.x, v.y)

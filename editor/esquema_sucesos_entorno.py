@@ -26,12 +26,17 @@ _NUM = {
     "animal_vel": (tr("Metros por segundo que anda el animal suelto"), tr("Cero: no se mueve."), 0.05, 5),
     "son_cada": (tr("Segundos entre un sonido del suceso y el siguiente"), tr("El animal o lo que pasa en el sitio, para guiarte de oído."), 1, 60),
     "son_lejos": (tr("Metros hasta los que se oye"), _M, 0, 1000),
+    "son_cerca": (tr("Metros a los que un animal vuelve a sonar seguido"), _M, 1, 300),
+    "son_crece": (tr("Cuánto más tarda en sonar cada vez, si no te acercas"), tr("0,6 es un sesenta por ciento más cada vez. Cero: siempre igual."), 0, 10),
+    "son_max": (tr("Cuántas veces más puede llegar a tardar"), "", 1, 100),
+    "devolver_segundos": (tr("Segundos para devolver un móvil o una cartera en persona"), "", 30, 7200),
+    "conocer_pct": (tr("Probabilidad de que quien recupera lo suyo te dé su número"), tr("Por ciento."), 0, 100),
     "sigue_cada": (tr("Segundos entre un sonido del animal y el siguiente mientras lo llevas"), "", 1, 120),
     "variacion": (tr("Cuánto cambia el dinero de cada vez, por ciento"), tr("Arriba o abajo. Cero: siempre lo de los datos."), 0, 90),
     "pocos": (tr("Con pocos sucesos, la probabilidad de que salga uno que toca"), tr("De 0,05 a 1."), 0.05, 1),
     "muchos": (tr("Con muchos sucesos, cuánto antes llega el siguiente, veces"), tr("Más de 1: antes."), 1, 10),
 }
-_ENTEROS = ("radio_lugar", "radio_coger", "radio_entrega", "radio_llegar", "radio_llegar_mar", "animal_min", "animal_max", "son_lejos", "variacion")
+_ENTEROS = ("radio_lugar", "radio_coger", "radio_entrega", "radio_llegar", "radio_llegar_mar", "animal_min", "animal_max", "son_lejos", "variacion", "son_cerca", "devolver_segundos", "conocer_pct")
 _LISTAS = {
     "entornos_calle": (tr("Entornos de un suceso de la calle que no dice los suyos"), tr("Uno por línea, con el identificador del entorno: ciudad, pueblo, rural...")),
     "entornos_buenas": (tr("Entornos de una situación de la calle que no dice los suyos"), tr("Uno por línea.")),
@@ -41,6 +46,7 @@ _LISTAS = {
     "tipos_autoridades": (tr("Tipos de sitio de las autoridades del pueblo"), tr("Uno por línea: comisaria, ayuntamiento... Se va al más cercano.")),
     "tipos_puerto": (tr("Tipos de sitio donde se lleva a puerto"), tr("Uno por línea: muelle, embarcadero... Se va al más cercano.")),
     "tipos_hospital": (tr("Tipos de sitio donde se lleva a un herido"), tr("Uno por línea: hospital... Se va al más cercano.")),
+    "tipos_dueno_perdido": (tr("Tipos de sitio donde encuentras a quien ha perdido algo"), tr("Uno por línea: casa, hotel, tienda... Se elige uno al azar de la localidad.")),
     "duenos": (tr("Nombres de los dueños de los animales"), tr("Uno por línea, sin artículo delante: Remedios, la de la vaquería.")),
 }
 _FRASES = {
@@ -49,6 +55,8 @@ _FRASES = {
     "frases_sin_destino": (tr("No hay adónde llevarlo"), ""), "frases_escapa": (tr("Se te hace tarde y el animal se escapa"), "{animal}"),
     "frases_soltar": (tr("Lo dejas ir"), ""), "frases_sin_arma": (tr("Hace falta un arma de fuego"), ""),
     "frases_llegas": (tr("Llegas al sitio, si el suceso no dice lo suyo"), ""), "frases_cobras": (tr("Lo que cobras"), "{euros}"),
+    "frases_radar": (tr("Que el animal sale en el radar"), ""), "frases_dueno_perdido": (tr("Vas a devolver algo en persona"), "{dueno}, {lugar}"),
+    "frases_conocer": (tr("Quien recupera lo suyo te da su número"), "{dueno}"), "frases_devolver_tarde": (tr("Se te hace tarde para devolverlo"), ""),
     "frases_servidor": (tr("Por qué no salen en un servidor"), ""),
 }
 
@@ -93,6 +101,7 @@ def _es_clase(*clases):
 
 
 LLEVAR = [("dueno", tr("A su dueño: a un sitio al azar de los tipos de dueño, con su nombre")), ("autoridades", tr("A las autoridades del pueblo: al sitio más cercano")),
+          ("dueno_perdido", tr("A quien lo ha perdido: a un sitio al azar, con nombre propio")),
           ("puerto", tr("A puerto: al muelle o al embarcadero más cercano")), ("hospital", tr("Al hospital más cercano"))]
 
 ESQUEMAS = {
@@ -115,6 +124,8 @@ SECCIONES = [("ajuste_sucesos_entorno", tr("Sucesos según el entorno: números 
              ("entornos_suceso", tr("Sucesos según el entorno: los entornos"), "entorno_suceso")]
 
 CAMPOS_SUCESO = [
+    c("en_lugar", tr("Es un asalto a un sitio de estos tipos"), "textos", tr("Uno por línea: casa, tienda, joyeria... Sale a la puerta de uno de los que tengas cerca, y {lugar} en las frases es su nombre. "
+      "Vacío: en la calle."), si=_es_clase("atraco", "banda")),
     c("entornos", tr("Entornos donde sale"), "refs", tr("La ciudad, los pueblos, el campo, las granjas, el mar... Sin marcar ninguno, los de su clase, que dicen los números y frases de los "
       "sucesos según el entorno."), ref="entorno_suceso"),
     c("animal", tr("El animal, con su artículo"), ayuda=tr("Como va en las frases: la vaca, las gallinas, el caballo."), si=_es_clase("animal")),
@@ -137,6 +148,11 @@ CAMPOS_OPCION = [
     c("pide_arma", tr("Hace falta un arma de fuego"), "si_no", grupo=tr("Requisitos")),
     c("sonido", tr("Sonido al elegirla"), "ref", tr("Suena en el sitio del suceso."), ref="sonido", grupo=tr("Requisitos")),
 ]
+CAMPOS_PERDIDO = [
+    c("llevar", tr("Devolverlo en persona"), "opcion", tr("Con un sitio, el GPS te lleva y lo de abajo pasa al llegar. Vacío: se resuelve al momento."), ops=[("", tr("Al momento"))] + LLEVAR, grupo=tr("Requisitos")),
+    c("persona_dice", tr("Lo que se dice al entregarlo en persona"), "largo", tr("{dueno} es quien lo había perdido y {lugar}, el sitio."), grupo=tr("Requisitos"), si=lambda d: d.get("llevar")),
+    c("persona_dinero", tr("La propina al entregarlo en persona"), "entero", minimo=0, grupo=tr("Requisitos"), si=lambda d: d.get("llevar")),
+]
 CAMPO_BUENA = c("entornos", tr("Entornos donde sale"), "refs", tr("Sin marcar ninguno, los de las situaciones de la calle, que dicen los números y frases de los sucesos según el entorno."),
                 ref="entorno_suceso")
 
@@ -144,6 +160,7 @@ CAMPO_BUENA = c("entornos", tr("Entornos donde sale"), "refs", tr("Sin marcar ni
 def aplicar(esquemas, secciones):
     esquemas.update(ESQUEMAS)
     esquemas["opcion_suceso"]["campos"] = [dict(cp) for cp in esquemas["opcion_buena"]["campos"]] + [dict(cp) for cp in CAMPOS_OPCION]
+    esquemas["opcion_buena"]["campos"].extend(dict(cp) for cp in CAMPOS_PERDIDO)
     suceso = esquemas["suceso"]["campos"]
     for cp in suceso:
         if cp["k"] == "clase" and not any(v == "animal" for v, _ in cp["ops"]):

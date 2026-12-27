@@ -57,7 +57,7 @@ def _mezclador():
 
 def test_los_avisos_se_guardan_tambien_en_estereo(tmp_path):
     aviso = next(s for s in CS.FICHAS if CS.es_de_interfaz(s))
-    lugar = next(s for s in CS.FICHAS if not CS.es_de_interfaz(s))
+    lugar = next(s for s in CS.FICHAS if not CS.admite_estereo(s))
     t = np.linspace(0, 1, 4410, dtype=np.float32)
     estereo = np.stack([np.sin(t * 400) * .5, np.sin(t * 600) * .2], axis=1).astype(np.float32)
     for n in (aviso, lugar):
@@ -72,6 +72,19 @@ def test_los_avisos_se_guardan_tambien_en_estereo(tmp_path):
     assert not CS.es_del_juego(aviso + packs.ESTEREO)                       # no sale en Aprender los sonidos
     assert packs._cargar_estereo(m, dict(POR_DEFECTO, sonido_interfaz_estereo=False), S, {}, archivos) == 0
     assert aviso + packs.ESTEREO not in m.sonidos
+
+
+def test_los_sonidos_de_dentro_de_un_sitio_suenan_en_estereo_sin_sitio_y_en_mono_colocados():
+    m = Mezclador(dispositivo=False)
+    mono = np.ones(4410, np.float32) * .2
+    for n in ("concierto_pop", "disparo_pistola"):
+        assert n in CS.FICHAS
+        m.sonidos[n] = mono
+        m.sonidos[n + packs.ESTEREO] = np.stack([mono, mono], axis=1)
+    assert CS.admite_estereo("concierto_pop") and not CS.admite_estereo("disparo_pistola")
+    assert all(n in CS.FICHAS for n in CS.SIN_SITIO)
+    assert m.sonar("concierto_pop").estereo and not m.sonar("concierto_pop", xy=(3, 4)).estereo
+    assert not m.sonar("disparo_pistola").estereo
 
 
 def test_la_opcion_de_estereo_viene_encendida():

@@ -7,10 +7,10 @@
 - Interior de las casas: en una casa tuya puedes recorrer las habitaciones y hacer en cada una lo suyo.
 """
 from .i18n import tr
-from . import botin_companeros
+from . import botin_companeros, suenos
 from .formato import euros
 from . import coaliciones, robo_vehiculos
-from . import vehiculos_electricos
+from . import vehiculos_electricos, venta_casa
 import random
 
 import pygame
@@ -322,6 +322,41 @@ def reclutar(p):
     return True, (tr('{n} entra en {banda_nombre}.').format(n=(nuevo['n']), banda_nombre=(j.banda_nombre)) if nuevo else tr('Uno más en {banda_nombre}.').format(banda_nombre=(j.banda_nombre))) + tr(' Ya sois {banda} además de ti. Cada uno cobra {precio} euros cada medianoche.').format(banda=(j.banda), precio=(p.bp_sueldo(nuevo) if nuevo else p.precio('sueldo_banda', SUELDO)))
 
 
+def _a_tu_lado(p, f, salud=95.0, arma=None):
+    """Uno de la banda, por su ficha, se pone a tu lado."""
+    a = p.crear_aliado()
+    a.nombre = tr('{n}, de {v}').format(n=(f['n']), v=(p.j.banda_nombre or tr('tu banda')))
+    a.salud = salud
+    a.arma = p.sis.arsenal.arma_de(f) or arma or random.choice(["pistola", "pistola", "bate", "navaja"])      # la suya del armero (arsenal_banda.py, 1.8.5)
+    a.de_banda = True
+    a.bid = f["id"]
+    return a
+
+
+def aliados_apuntar(p):
+    """Al guardar: los de tu banda que van contigo, con su salud, su arma y dónde esperan. Devuelve cuántos guardaespaldas llevas."""
+    p.j.banda_viva.contigo[:] = [{"id": e.bid, "salud": round(float(e.salud), 1), "arma": e.arma, "espera": list(getattr(e, "espera", None) or [])}
+                                 for e in miembros_presentes(p) if getattr(e, "bid", None) is not None]
+    return sum(1 for e in p.personas if e.tipo == "aliado" and not e.muerto and not getattr(e, "de_banda", False)
+               and not getattr(e, "prestado", False))      # prestado: de la banda ajena en la que estás
+
+
+def aliados_reponer(p):
+    """Al cargar: vuelven a tu lado tus guardaespaldas y los de tu banda que iban contigo."""
+    for _ in range(int(p.j.guardaespaldas)):
+        p.crear_aliado()
+    contigo = p.j.banda_viva.contigo if isinstance(p.j.banda_viva.contigo, list) else []
+    if p.mundo.tipo == "mar" and not p.j.veh or not p.bp_activa():
+        return
+    for x in [x for x in contigo if isinstance(x, dict)]:
+        f = p.banda_ficha(x.get("id"))
+        if f is None or f.get("detenido") or any(getattr(e, "bid", None) == f["id"] for e in miembros_presentes(p)):
+            continue
+        a = _a_tu_lado(p, f, max(5.0, float(x.get("salud") or 95.0)), x.get("arma") if x.get("arma") in p.armas_d else None)
+        if len(x.get("espera") or []) == 2:                      # le dijiste que esperara: sigue en su sitio
+            a.x, a.y = a.espera = tuple(float(n) for n in x["espera"])
+
+
 def llamar(p):
     """Acuden los de la banda que no estén ya contigo. Devuelve cuántos llegan y la frase."""
     j = p.j
@@ -349,12 +384,7 @@ def llamar(p):
         return 0, tr("Ya está toda tu gente contigo.") + (tr(' {v} de baja, curándose.').format(v=(tr('Falta uno, que está') if de_baja == 1 else tr('Faltan {de_baja}, que están').format(de_baja=(de_baja)))) if de_baja else "") \
             + (tr(' Otros {n} siguen con sus tareas.').format(n=ocupados) if ocupados else "")
     for f in libres[:faltan]:
-        a = p.crear_aliado()
-        a.nombre = tr('{n}, de {v}').format(n=(f['n']), v=(j.banda_nombre or tr('tu banda')))
-        a.salud = 95.0
-        a.arma = p.sis.arsenal.arma_de(f) or random.choice(["pistola", "pistola", "bate", "navaja"])      # la suya del armero (arsenal_banda.py, 1.8.5)
-        a.de_banda = True
-        a.bid = f["id"]
+        _a_tu_lado(p, f)
     p.banda_ligar()                                              # cada uno es alguien de tu gente, con su nombre
     p.son("notificacion", cat="interfaz", vol=0.5)
     resto = len(libres) - faltan
@@ -378,16 +408,23 @@ def paga(p):
     if not j.banda:
         return
     if not j.territorios:
+        if p.sis.prision_fuera.aguanta_banda():                  # en la cárcel, y unos días después, te esperan (prision_fuera.py)
+            return
         despedir(p)
         p.decir(tr("Te has quedado sin territorios y tu banda se ha disuelto.") + " " + p.bp_disolver(voluntaria=False))
         return
-    j.banda = min(j.banda, cupo(j))
+    sobran = j.banda - cupo(j)
+    if sobran > 0 and not p.sis.prision_fuera.sin_recorte():     # con menos barrios caben menos: se dice quién se va
+        fuera = [f["n"] for f in p.banda_fichas()[-sobran:]]
+        j.banda -= sobran
+        p.banda_fichas()
+        p.decir(tr("Con los barrios que te quedan no puedes mantener a todos. Se van de la banda: {quienes}.").format(quienes=", ".join(fuera)))
     total = p.bp_nomina()                                        # la paga que hayas elegido (capo.py), según el rango de cada uno (banda_propia.py)
     pagado = p.bp_pagar_nomina(total)
     if pagado is not None:
         p.decir(tr('Pagas {total} euros a {banda_nombre}.').format(total=(total), banda_nombre=(j.banda_nombre))
                 + (tr(' {n} salen de la caja de la banda.').format(n=pagado[1]) if pagado[1] else ""))
-    else:
+    elif not p.sis.prision_fuera.fiado():
         p.decir(p.banda_impago() + tr(' Quedan {banda}.').format(banda=(j.banda)))         # se va el menos leal, y los demás se enfadan (capo.py)
         p.rec_impago()
 
@@ -512,13 +549,23 @@ def menu_muebles(p, lugar, Menu, Opcion):
             m.refrescar(False)
         return f
 
+    def quitar(mueble):
+        def hacer():
+            texto = venta_casa.quitar_mueble(p, lugar, mueble)
+            m.refrescar(False)
+            if texto:
+                app.decir(texto, True)
+        return lambda: venta_casa.confirmar_quitar(p, tr("¿Quitas esto de la casa? {mueble}. Te dan {euros}").format(
+            mueble=tr(mueble[2]), euros=euros(venta_casa.lo_que_dan(p, mueble[3], "muebles_pct"))), hacer)
+
     def ops():
         lista = []
         for mu in MUEBLES:
             if mu[1] == "garaje" and not int(lugar.get("garaje", 0)):
                 continue
             if mu[0] in tengo:
-                lista.append(Opcion(tr('{v}: ya lo tienes. {v2}').format(v=tr(mu[2]), v2=tr(mu[5])), ayuda=tr("Ya está puesto en esta casa. No hace falta comprarlo otra vez.")))
+                lista.append(Opcion(tr('{v}: ya lo tienes. {v2}').format(v=tr(mu[2]), v2=tr(mu[5])), quitar(mu),
+                                    ayuda=tr("Ya está puesto en esta casa. Con Intro lo quitas y te dan una parte de lo que costó; antes te pide que lo confirmes.")))
             else:
                 lista.append(Opcion(tr('{v}: {v2} euros').format(v=tr(mu[2]), v2=(mu[3])), comprar(mu), ayuda=tr(mu[5])))
         lista.append(Opcion(tr("Volver"), lambda: app.cerrar(m)))
@@ -844,7 +891,7 @@ class Local(Interior):
         self.habitaciones = list(salas_de(lugar) or [_PUERTA])
         for pers in personas_aqui(p, lugar):                  # la gente de tu vida social está en su sitio, no solo en el móvil
             if not (p.acompanante and p.acompanante["pid"] == pers["id"]):
-                self.habitaciones.insert(2, (tr('donde está {nombre}').format(nombre=(pers['nombre'])), pers["desc"], ("persona", pers["id"])))
+                self.habitaciones.insert(2, (tr('donde está {nombre}').format(nombre=(pers['nombre'])), suenos.desc_de(p, pers), ("persona", pers["id"])))
         self.i = 0
         self.oidas = 0
         self.pared = random.choice((tr("Pared. El local no sigue por ahí."), tr("Pared. No hay más local por ese lado."), tr("Pared. Por ahí no hay nada más.")))
@@ -915,7 +962,7 @@ def con_recorrido(p, lugar, menu, Opcion):
 
     def ops():
         lista = list(fuente() if callable(fuente) else fuente)
-        if any(o.texto.startswith(tr("Recorrer")) for o in lista):
+        if p.sis.licitaciones.precintado(lugar) or any(o.texto.startswith(tr("Recorrer")) for o in lista):
             return lista
         for pers in personas_aqui(p, lugar):
             if not (p.acompanante and p.acompanante["pid"] == pers["id"]):
@@ -959,7 +1006,7 @@ def sucesos_territorio(p, azar=None):
     a = j.amenaza
     if a and p.dia > a["dia"]:
         j.amenaza = None
-        if a["territorio"] in j.territorios and p.truco_proteger_barrio():      # con el truco, el barrio aguanta (trucos.py)
+        if a["territorio"] in j.territorios and (p.truco_proteger_barrio() or p.sis.prision_fuera.aguanta_barrio(a["territorio"], a["banda"])):      # con el truco, o los tuyos si estás en la cárcel
             pass
         elif a["territorio"] in j.territorios:
             from .banda_propia import AJ as AJ_BANDA
@@ -1165,7 +1212,7 @@ def personas_aqui(p, lugar):
     if not p.vida_sentimental():
         return []
     from . import encuentros                                     # con horarios, solo la que está ahora (encuentros.py)
-    return [x for x in p.dato_adulto("personas") if x.get("lugar") == lugar.id and encuentros.presente(p, x)]
+    return [x for x in p.dato_adulto("personas") if encuentros.es_su_sitio(p, x, lugar) and encuentros.presente(p, x)]
 
 
 def empezar_paseo(p, pers, plan=None, noche=False):
@@ -1179,15 +1226,16 @@ def empezar_paseo(p, pers, plan=None, noche=False):
     if p._hecho_hoy(r, "paseo") and not noche:
         p.decir(tr('Hoy ya habéis salido. {nombre} tiene cosas que hacer.').format(nombre=(pers['nombre'])), True)
         return False
+    from . import encuentros
     x, y = p.pos()
-    p.acompanante = {"pid": pers["id"], "nombre": pers["nombre"], "lugar": pers["lugar"], "x": x, "y": y, "t_paso": 0.0, "metros": 0.0, "puntos": 0,
+    suyo = encuentros.base(p, pers)
+    p.acompanante = {"pid": pers["id"], "nombre": pers["nombre"], "lugar": suyo.id if suyo is not None else pers["lugar"], "x": x, "y": y, "t_paso": 0.0, "metros": 0.0, "puntos": 0,
                      "px": x, "py": y, "hasta": p.dia * 1440 + p.reloj + 180, "sitios": [], "plan": plan["id"] if plan else None}
     p.app.son("llegada")
-    from . import encuentros
     cumplida = encuentros.ya_juntos(p, pers["id"], decir=False)  # la quedada que teníais para más tarde ya está hecha
     cumplida = " " + cumplida if cumplida else ""
     if plan is not None:
-        sitio = encuentros.sitio_para(p, plan, p.lugar_cercano(16) or p.lug(pers["lugar"]))
+        sitio = encuentros.sitio_para(p, plan, p.lugar_cercano(16) or suyo)
         if sitio is not None and encuentros.sitios_de(plan):
             p.gps_a_lugar(sitio)
             p.decir(tr('{nombre} se viene contigo: {lower}. El GPS te lleva a {nombre2}; también vale otro sitio parecido. El plan pasa al llegar.').format(nombre=(pers['nombre']), lower=(plan['nombre'].lower()), nombre2=(sitio.nombre)) + cumplida, True)
@@ -1196,7 +1244,8 @@ def empezar_paseo(p, pers, plan=None, noche=False):
     return True
 
 
-def terminar_paseo(p, motivo=""):
+def terminar_paseo(p, motivo="", calle=False, callar=False):
+    """Acaba el paseo. calle: os despedís en la calle, y se dice en qué se va; callar: la despedida ya va en el motivo."""
     a = p.acompanante
     if not a:
         return
@@ -1206,7 +1255,9 @@ def terminar_paseo(p, motivo=""):
         p.cambiar_animo(3)
     r = p.relacion(a["pid"])
     r["citas"] = r.get("citas", 0) + (1 if a["puntos"] >= 4 else 0)
-    p.decir((motivo + " " if motivo else "") + (tr('{nombre} se despide. Lo ha pasado bien contigo.').format(nombre=(a['nombre'])) if a["puntos"] >= 4 else tr('{nombre} se despide.').format(nombre=(a['nombre']))))
+    if callar:
+        return p.decir(motivo)
+    p.decir((motivo + " " if motivo else "") + (tr('{nombre} se despide. Lo ha pasado bien contigo.').format(nombre=(a['nombre'])) if a["puntos"] >= 4 else tr('{nombre} se despide.').format(nombre=(a['nombre']))) + (p.sis.fin_cita.se_va_txt() if calle else ""))
 
 
 def _lado_acompanante(v):
@@ -1286,7 +1337,7 @@ def paso_acompanante(p, dt):
                 a["aviso_tarde"] = True
                 p.decir(tr('{nombre}: Se me está haciendo tarde. En cuanto pares, me bajo.').format(nombre=(a['nombre'])))
             return
-        terminar_paseo(p, tr("Se ha hecho tarde."))
+        terminar_paseo(p, tr("Se ha hecho tarde."), calle=True)
 
 
 def con_acompanante_en_local(p, lugar, menu, Opcion):
@@ -1350,6 +1401,8 @@ def visita_con_acompanante(p, lugar):
             a["llegada_noche"] = True
             from . import noches
             p.decir(noches.AJ.frase("frases_llegais_noche", n=a["nombre"], donde=lugar.nombre))
+        return
+    if p.sis.fin_cita.llegais(lugar):                            # la acompañabas a su sitio al acabar la cita (fin_cita.py)
         return
     if a.get("plan"):                                            # una cita en persona: el plan pasa al llegar a un sitio que sirve (encuentros.py)
         from . import encuentros

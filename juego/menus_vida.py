@@ -1,6 +1,6 @@
 """Menús de la elección de personaje y de la vida honrada: oficina de empleo, academias y voluntariado."""
 from .i18n import tr
-from . import genero, reparto
+from . import genero, perfil_juego, reparto
 from .menus import EntradaTexto, Menu, Opcion
 from .trabajos import NOMBRE_TRABAJO
 from . import universidad, vida_honrada
@@ -44,6 +44,7 @@ def elegir_personaje(app):
                   ayuda=tr("Empiezas la partida con este personaje y sus ventajas.") if pj.get("genero") in genero.GENEROS else tr("Después eliges si te hablan en masculino o en femenino.")) for pj in datos]
     ops.append(Opcion(tr("Crear tu propio personaje"), lambda: crear_personaje(app),
                       ayuda=tr("Le pones nombre y apellido, eliges si te hablan en masculino o en femenino, repartes ocho niveles entre las cuatro habilidades y escoges con qué empiezas.")))
+    ops.append(perfil_juego.opcion_al_empezar(app))
     ops.append(Opcion(tr("Volver"), lambda: app.cerrar(m)))
     m = Menu(app, tr("Elige tu personaje"), ops, intro=tr("Cada personaje puede traer su propia historia y su propio sitio de inicio. Si no los trae, empiezas la historia de siempre. La última opción te deja crear el tuyo"))
     app.abrir(m)
@@ -244,6 +245,7 @@ def empleo(p, l):
         return f
     ops = [Opcion(tr('{nombre}: ocho horas, unos {int} euros').format(nombre=(nombre), int=(int(paga * p.mult_trabajo('jornada')))), (lambda c=clave, n=nombre, pg=paga, s=salud: p.jornada(c, n, pg, s)),
                   ayuda=tr("Trabajo sin vehículo: pasan ocho horas y cobras. Una jornada al día. Sube tu prestigio entre los vecinos.")) for clave, nombre, paga, salud in ((x["id"], x["nombre"], int(x.get("paga", 0)), float(x.get("salud", 0))) for x in p.datos.get("jornadas", []))]
+    ops += p.sis.turnos.opciones_empleo()                        # el turno de camarero, jugado en un bar (turnos_hosteleria.py)
     from . import universidad
     ops += [Opcion(tr('{nombre}: ocho horas, unos {int} euros. Para titulados').format(nombre=nombre, int=int(paga * p.mult_trabajo('jornada'))),
                    (lambda c=clave, n=nombre, pg=paga: p.jornada(c, n, pg, 0)),
