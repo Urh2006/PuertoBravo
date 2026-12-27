@@ -731,7 +731,7 @@ def abrir_carpeta(app):
     c = PE.carpeta(app.cfg)
     try:
         os.makedirs(c, exist_ok=True)
-        os.startfile(c)
+        rutas.abrir(c)
         app.decir(tr("Carpeta abierta en el Explorador de Windows."), True)
     except (OSError, AttributeError):
         app.son("error")

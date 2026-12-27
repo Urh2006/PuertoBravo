@@ -219,3 +219,14 @@ def test_seleccionar_informe_en_finder(monkeypatch, tmp_path):
     ruta = tmp_path / "informe de fallo.zip"
     assert informe_fallo.mostrar_en_carpeta(ruta)
     assert llamadas == [["/usr/bin/open", "-R", str(ruta)]]
+
+
+def test_carpeta_de_partidas_exportadas(monkeypatch, tmp_path):
+    from juego import menus_partidas
+    abiertas = []
+    app = types.SimpleNamespace(cfg={}, decir=lambda *args: None)
+    destino = tmp_path / "Partidas exportadas"
+    monkeypatch.setattr(menus_partidas.PE, "carpeta", lambda cfg: str(destino))
+    monkeypatch.setattr(rutas, "abrir", abiertas.append)
+    menus_partidas.abrir_carpeta(app)
+    assert destino.is_dir() and abiertas == [str(destino)]
